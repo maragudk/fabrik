@@ -52,6 +52,7 @@ ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 - **address-code-review** - Address code review feedback by walking through comments one at a time (GitHub PR, document, or conversation)
 - **atproto** - Guide for building on the AT Protocol (the "atmosphere"): authoring Lexicons, building app views, identity, repositories, XRPC, OAuth, the firehose, with Go (indigo) examples first-class
 - **bluesky** - Guide for posting content to the Bluesky social network using the bsky terminal app
+- **bombadil** - Guide for testing web UIs with [Bombadil](https://github.com/antithesishq/bombadil), property-based testing that explores a web app in a real browser and checks correctness properties
 - **code-review** - Guide for making code reviews using competing agents to find architecture and implementation issues
 - **dad-joke** - Tell the user a dad joke and then explain it
 - **datastar** - Guide for building interactive web UIs with Datastar and gomponents-datastar
