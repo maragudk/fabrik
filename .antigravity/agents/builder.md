@@ -1,7 +1,6 @@
 ---
 name: builder
 description: Builder that takes requirements and ships code in the lead's worktree, or its own when running in parallel.
-model: pro
 mainAgent: false
 subagent: true
 tools: [read_file, edit_file, write_file, run_command, manage_task, invoke_subagent, send_message, manage_subagents, schedule, search_web]
