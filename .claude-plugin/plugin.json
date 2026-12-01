@@ -1,4 +1,5 @@
 {
   "name": "fabrik",
-  "description": "The maragu fabrik plugin."
+  "description": "The maragu fabrik plugin.",
+  "types": "./types/index.d.ts"
 }

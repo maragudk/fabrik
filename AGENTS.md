@@ -16,6 +16,8 @@ This is built for Markus's own use -- others are free to use and copy it, but de
 - `hooks/` -- `hooks.json` (Claude Code and Codex) + scripts (session start welcome message, AGENTS.md injection, git hook installation)
 - `hooks/git-hooks/` -- global git hooks with secret scanning, copied to `~/.config/fabrik/git-hooks/` by the session-start hook
 - `hooks/test/` -- tests for the git hooks and their installer (`bash hooks/test/test-git-hooks.sh`)
+- `hooks/modules/` -- Claude Code hooks modules (TypeScript, listed under `modules` in `hooks/hooks.json`), with tests run by `claude plugin test .`
+- `types/` -- the `$.state` type contract for the hooks modules, named in `.claude-plugin/plugin.json`
 - `docs/diary/` -- implementation diaries
 
 ## Build in worktrees
@@ -34,7 +36,7 @@ Sub-agent definitions exist in three platform-specific formats: Claude Code uses
 
 When adding a new skill or sub-agent, you MUST also add a one-line entry to `README.md` in the same commit/PR -- skills go under "Available Skills", sub-agents under "Available Sub-agents". Both lists are alphabetical and use the format `- **name** - one-line description`. Each logical sub-agent gets one README entry, not one per platform format. Anything not listed in the README is invisible to anyone browsing the repo.
 
-Lifecycle hooks live in both `hooks/hooks.json` (Claude Code and Codex) and `hooks.json` at the repo root (Antigravity); keep hook additions or changes in sync across both.
+Lifecycle hooks live in both `hooks/hooks.json` (Claude Code and Codex) and `hooks.json` at the repo root (Antigravity); keep hook additions or changes in sync across both. Hooks modules (`hooks/modules/`) are the exception: they're Claude Code only, with no Codex or Antigravity equivalent.
 
 ## Vendored skills
 
