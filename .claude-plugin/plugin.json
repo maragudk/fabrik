@@ -1,5 +1,10 @@
 {
   "name": "fabrik",
   "description": "The maragu fabrik plugin.",
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "network": {
+    "hosts": [
+      "api.anthropic.com"
+    ]
+  }
 }

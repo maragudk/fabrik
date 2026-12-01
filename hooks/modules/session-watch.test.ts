@@ -6,25 +6,56 @@ const CWD = '/Users/markus/proj'
 // A fake session: tests set who it runs as, how full its context is, and
 // whether the project keeps exported conversations.
 function session(on: On) {
-  const dials: { agentType: string | undefined; pct: number | undefined; hasExports: boolean } = {
+  const dials: {
+    agentType: string | undefined
+    pct: number | undefined
+    hasExports: boolean
+    weekly: number | undefined // the 7-day window's percent used; undefined: no reading
+    fable: number | 'down' | 'signed-out' | undefined // Fable's weekly percent, per the usage endpoint
+  } = {
     agentType: 'fabrik:lead',
     pct: 10,
     hasExports: false,
+    weekly: undefined,
+    fable: undefined,
   }
 
   on('session.info', () => ({ value: { transcriptPath: '/tmp/t.jsonl', agentType: dials.agentType } }))
   on('session.usage', () => ({
-    value: { startedAt: 0, context: { window: 200_000, percent: dials.pct }, rateLimits: [] },
+    value: {
+      startedAt: 0,
+      context: { window: 200_000, percent: dials.pct },
+      rateLimits:
+        dials.weekly === undefined
+          ? []
+          : [{ kind: 'seven_day', percentUsed: dials.weekly, resetsAt: '2026-12-04T20:00:00.000Z' }],
+    },
   }))
   on('session.cwd', () => ({ value: CWD }))
   on('fs.exists', (_, e) => ({ value: dials.hasExports && e.path === `${CWD}/docs/conversations` }))
   on('turn.complete', () => ({ text: '' }))
+  on('session.authorize', () => ({ value: dials.fable === 'signed-out' ? null : { handle: 'h-1', kind: 'bearer' } }))
+  const fetched: { url: string; auth?: string }[] = []
+  on('http.fetch', (_, e) => {
+    fetched.push({ url: e.url, auth: e.init?.auth })
+    if (dials.fable === 'down') return { value: { status: 503, ok: false, headers: {}, text: 'nope' } }
+    const limits: unknown[] = [{ kind: 'weekly_all', percent: dials.weekly, scope: null }]
+    if (typeof dials.fable === 'number') {
+      limits.push({
+        kind: 'weekly_scoped',
+        percent: dials.fable,
+        resets_at: '2026-12-06T19:59:59.660010+00:00',
+        scope: { model: { id: null, display_name: 'Fable' }, surface: null },
+      })
+    }
+    return { value: { status: 200, ok: true, headers: {}, text: JSON.stringify({ limits }) } }
+  })
 
   const rows = mock.session(on)
   const texts = () =>
     rows.appended().map(row => row.message.content.map(b => ('text' in b ? b.text : '')).join(''))
 
-  return { dials, texts }
+  return { dials, texts, fetched }
 }
 
 let turns = 0
@@ -121,3 +152,101 @@ test('no reading yet means no nudge', async ($, on) => {
 
   expect(texts()).toEqual([])
 })
+
+test('weekly usage is reported at every new multiple of 5', async ($, on) => {
+  const { dials, texts } = session(on)
+
+  dials.weekly = 36
+  await $.turn.complete(turn())
+  expect(texts().length).toBe(1)
+  expect(texts()[0]).toMatch(/7-day usage window is at 36%\. It resets 2026-12-04 20:00 UTC\./)
+
+  // Same step: quiet.
+  dials.weekly = 39.5
+  await $.turn.complete(turn())
+  expect(texts().length).toBe(1)
+
+  dials.weekly = 40
+  await $.turn.complete(turn())
+  // A big jump reports once, at the new level, not once per step skipped.
+  dials.weekly = 52.5
+  await $.turn.complete(turn())
+  expect(texts().length).toBe(3)
+  expect(texts()[1]).toMatch(/at 40%/)
+  expect(texts()[2]).toMatch(/at 52.5%/)
+})
+
+test('after the weekly window resets, counting starts again quietly', async ($, on) => {
+  const { dials, texts } = session(on)
+
+  dials.weekly = 97
+  await $.turn.complete(turn())
+  dials.weekly = 2
+  await $.turn.complete(turn())
+  expect(texts().length).toBe(1)
+
+  dials.weekly = 5
+  await $.turn.complete(turn())
+  expect(texts().length).toBe(2)
+  expect(texts()[1]).toMatch(/at 5%/)
+})
+
+test('weekly usage is for the lead only', async ($, on) => {
+  const { dials, texts } = session(on)
+  dials.agentType = undefined
+  dials.weekly = 60
+
+  await $.turn.complete(turn())
+
+  expect(texts()).toEqual([])
+})
+
+test('the context nudge and the weekly report can arrive together', async ($, on) => {
+  const { dials, texts } = session(on)
+  dials.pct = 40
+  dials.weekly = 15
+
+  await $.turn.complete(turn())
+
+  expect(texts().length).toBe(2)
+  expect(texts().some(t => /Context nudge/.test(t))).toBe(true)
+  expect(texts().some(t => /Weekly usage/.test(t))).toBe(true)
+})
+
+test("the weekly report includes Fable's own window", async ($, on) => {
+  const { dials, texts, fetched } = session(on)
+  dials.weekly = 36
+  dials.fable = 100
+
+  await $.turn.complete(turn())
+
+  expect(texts()[0]).toMatch(/at 36%\. It resets 2026-12-04 20:00 UTC\. Fable has a weekly window of its own, at 100%\. It resets 2026-12-06 19:59 UTC\./)
+  expect(fetched).toEqual([{ url: 'https://api.anthropic.com/api/oauth/usage', auth: 'h-1' }])
+})
+
+test('Fable is only looked up when there is a weekly report to make', async ($, on) => {
+  const { dials, fetched } = session(on)
+  dials.weekly = 36
+  dials.fable = 80
+
+  await $.turn.complete(turn())
+  dials.weekly = 37
+  await $.turn.complete(turn())
+  await $.turn.complete(turn())
+
+  expect(fetched.length).toBe(1)
+})
+
+for (const fable of ['down', 'signed-out'] as const) {
+  test(`without a Fable figure (${fable}), the weekly report still arrives`, async ($, on) => {
+    const { dials, texts } = session(on)
+    dials.weekly = 41
+    dials.fable = fable
+
+    await $.turn.complete(turn())
+
+    expect(texts().length).toBe(1)
+    expect(texts()[0]).toMatch(/at 41%/)
+    expect(texts()[0]).not.toMatch(/Fable/)
+  })
+}
