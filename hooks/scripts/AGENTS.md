@@ -37,6 +37,7 @@ Your harness runs on one of these machines, and the "Current machine" section fu
 
 All of them except the claude.ai container are on my Tailscale network, so I can see things you host on them, such as a dev server. Bind servers to all interfaces (not just localhost).
 When you're not on the MacBook Pro, you can send files to it with Taildrop: `tailscale file cp <files...> macbook-pro:`. On macOS, the `tailscale` CLI isn't on your PATH, so use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead.
+I usually run many agent sessions on the same machine at once. Expect other sessions' processes, servers, and file changes: don't kill processes you didn't start, and don't assume high CPU, memory, or disk use is your doing.
 
 ## Software development
 
