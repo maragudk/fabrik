@@ -16,7 +16,7 @@ This is built for Markus's own use -- others are free to use and copy it, but de
 - `hooks/` -- `hooks.json` (Claude Code and Codex) + scripts (session start welcome message, AGENTS.md injection, git hook installation)
 - `hooks/git-hooks/` -- global git hooks with secret scanning, copied to `~/.config/fabrik/git-hooks/` by the session-start hook
 - `hooks/test/` -- tests for the git hooks and their installer (`bash hooks/test/test-git-hooks.sh`)
-- `hooks/modules/` -- Claude Code hooks modules (TypeScript, listed under `modules` in `hooks/hooks.json`), with tests run by `claude plugin test .`
+- `hooks/modules/` -- Claude Code hooks modules (TypeScript), each registered from `index.ts`, the one module `hooks/hooks.json` can list under `modules`; tests run with `claude plugin test .`
 - `types/` -- the `$.state` type contract for the hooks modules, named in `.claude-plugin/plugin.json`
 - `docs/diary/` -- implementation diaries
 

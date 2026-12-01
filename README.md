@@ -87,4 +87,5 @@ Sub-agents have Claude Code definitions in `agents/`, semantic Codex ports in `.
 ## Available Hooks
 
 - **resource-watch** - Claude Code only: tells the agent, once per crossing, when the project's disk or a mounted `/Volumes/990` is at least 90% full, or the 5-minute load average exceeds the core count
+- **session-watch** - Claude Code only: nudges a `fabrik:lead` session, once per crossing, to suggest exporting (where the project keeps `docs/conversations/`) and compacting when its context window passes 35%
 - **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks

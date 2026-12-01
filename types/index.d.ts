@@ -6,6 +6,11 @@ export type ResourceWarned = { load: boolean; disks: Record<string, boolean> }
 
 declare module 'claude-code' {
   interface PluginState {
-    fabrik: { resourceWarned: Shaped<ResourceWarned> }
+    fabrik: {
+      resourceWarned: Shaped<ResourceWarned>
+      // `session-watch`: whether a `fabrik:lead` session was already nudged to
+      // export and compact.
+      leadContextNudged: boolean
+    }
   }
 }
