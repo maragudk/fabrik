@@ -34,6 +34,12 @@ function session(on: On) {
   on('session.cwd', () => ({ value: CWD }))
   on('fs.exists', (_, e) => ({ value: dials.hasExports && e.path === `${CWD}/docs/conversations` }))
   on('turn.complete', () => ({ text: '' }))
+  // The status line under the prompt as the user sees it: the last text set.
+  const status: { text: string | undefined } = { text: undefined }
+  on('ui.status', (_, e) => {
+    status.text = e.text
+    return { value: undefined }
+  })
   on('session.authorize', () => ({ value: dials.fable === 'signed-out' ? null : { handle: 'h-1', kind: 'bearer' } }))
   const fetched: { url: string; auth?: string }[] = []
   on('http.fetch', (_, e) => {
@@ -55,7 +61,7 @@ function session(on: On) {
   const texts = () =>
     rows.appended().map(row => row.message.content.map(b => ('text' in b ? b.text : '')).join(''))
 
-  return { dials, texts, fetched }
+  return { dials, texts, fetched, status }
 }
 
 let turns = 0
@@ -250,3 +256,48 @@ for (const fable of ['down', 'signed-out'] as const) {
     expect(texts()[0]).not.toMatch(/Fable/)
   })
 }
+
+test('a status line shows the context figure from the nudge until it clears', async ($, on) => {
+  const { dials, status } = session(on)
+
+  dials.pct = 30
+  await $.turn.complete(turn())
+  expect(status.text).toBeUndefined()
+
+  dials.pct = 36
+  await $.turn.complete(turn())
+  expect(status.text).toBe('Context 36% full')
+
+  // It follows the figure while the nudge stands, even below 35%.
+  dials.pct = 44
+  await $.turn.complete(turn())
+  expect(status.text).toBe('Context 44% full')
+  dials.pct = 25
+  await $.turn.complete(turn())
+  expect(status.text).toBe('Context 25% full')
+
+  // Compacted: gone.
+  dials.pct = 9
+  await $.turn.complete(turn())
+  expect(status.text).toBeUndefined()
+})
+
+test('the status line is just the figure, even where the project keeps exports', async ($, on) => {
+  const { dials, status } = session(on)
+  dials.pct = 50
+  dials.hasExports = true
+
+  await $.turn.complete(turn())
+
+  expect(status.text).toBe('Context 50% full')
+})
+
+test('no status line outside the lead', async ($, on) => {
+  const { dials, status } = session(on)
+  dials.agentType = 'fabrik:writer'
+  dials.pct = 80
+
+  await $.turn.complete(turn())
+
+  expect(status.text).toBeUndefined()
+})

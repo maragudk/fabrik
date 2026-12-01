@@ -1,6 +1,7 @@
 // session-watch: tells a `fabrik:lead` session about its own session. It
 // nudges the lead, once per crossing, to suggest exporting (where the project
-// keeps exports) and compacting when its context window fills up, and reports
+// keeps exports) and compacting when its context window fills up, keeps a
+// status line with the context figure under the prompt until that clears, and reports
 // the account's weekly usage at every 5 percentage points. Claude Code only: a
 // hooks module, which Codex and Antigravity have no equivalent of. The lead
 // can't run /export or /compact itself, so the nudge asks it to suggest them
@@ -53,16 +54,25 @@ async function checkContext($: EngineInterface, { context }: SessionUsage) {
 
   const wasNudged = await read($, nudged)
 
-  if (wasNudged) {
-    if (pct < CLEAR_PCT) await update($, nudged, () => false)
+  // Below the clear level after a nudge (a compaction): the nudge and the
+  // status line both clear.
+  if (wasNudged && pct < CLEAR_PCT) {
+    await update($, nudged, () => false)
+    $.ui.status(undefined)
     return
   }
-  if (pct < NUDGE_PCT) return
-
-  await update($, nudged, () => true)
+  if (!wasNudged && pct < NUDGE_PCT) return
 
   const cwd = await $.session.cwd()
   const hasExports = await $.fs.exists(`${cwd}/${EXPORTS_DIR}`)
+
+  // From the nudge until it clears, a status line under the prompt keeps the
+  // current figure in front of the user.
+  $.ui.status(`Context ${pct}% full`)
+
+  if (wasNudged) return
+  await update($, nudged, () => true)
+
   const steps = hasExports
     ? `export the conversation with /export first (this project keeps exports in ${EXPORTS_DIR}/, and compaction drops the earlier conversation), then compact it with /compact`
     : `compact the conversation with /compact`
