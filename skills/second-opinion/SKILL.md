@@ -16,6 +16,8 @@ Consult another model -- OpenAI's through the `codex` CLI, or Google's Gemini th
 
 The sections on writing the prompt, verifying, and relaying apply to both CLIs.
 
+The code-review skill also runs codex and agy, as two of its reviewers, and points at the sections below for the commands. That is part of code-review's own method, not a use of this skill: this skill still runs only when the user asks for a second opinion.
+
 ## Shared setup
 
 Use a working directory in the session scratchpad, and write the prompt to a file. A file avoids shell-quoting pain and keeps a record of what was asked:
@@ -112,7 +114,7 @@ cd <repo root> && agy --output-format json \
 
 ### Model and effort
 
-Omit `--model` and `--effort` by default; the user's configuration picks the model. Model ids carry the effort as a suffix (e.g. `gemini-4-carbon-high`), and `agy models` lists them all. The `json` output does not name the model. To attribute it, read the `model` key in `~/.gemini/antigravity-cli/settings.json`, or check the `init` event in `stream-json` output.
+Omit `--model` and `--effort` by default; the user's configuration picks the model. Model ids carry the effort as a suffix (e.g. `gemini-4-carbon-high`), and `agy models` lists them all. The `json` output does not name the model. Neither does `stream-json`: its `init` event carries the working directory and tool list, not the model. To attribute it, read the `model` key in `~/.gemini/antigravity-cli/settings.json`.
 
 - The Gemini 4 line, strongest first: **Carbon**, **Neon**, **Hydrogen**. Carbon has `low`/`medium`/`high`. Neon and Hydrogen also have `xhigh`.
 - For a quick, cheap opinion: `--model gemini-3.8-flash-medium`.

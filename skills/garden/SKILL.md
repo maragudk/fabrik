@@ -16,7 +16,7 @@ Inspired by the "doc-gardening" and "garbage collection" concepts from agent-fir
 2. **Scan** -- survey the project for maintenance issues
 3. **Select** -- pick the single most worthwhile issue to fix
 4. **Fix** -- make the change, commit it
-5. **Self-review** -- dispatch two competing sub-agents to review the fix
+5. **Self-review** -- review the fix with the code-review skill
 6. **Iterate** -- if reviewers find problems, fix and re-review (max 3 rounds)
 7. **Ship** -- open a PR against the main branch
 
@@ -32,7 +32,7 @@ echo "repo: $REPO"
 echo "worktree: $WORKTREE"
 ```
 
-Record both paths the block echoes -- `git worktree add` prints neither. Shell state doesn't survive to your next command: the variables are gone, and in a sub-agent thread the working directory resets too. So pass the worktree path explicitly from here on. Prefix later commands with `cd <worktree> &&`, hand the path to the reviewers you dispatch in Step 5, and reuse both paths in Step 7.
+Record both paths the block echoes -- `git worktree add` prints neither. Shell state doesn't survive to your next command: the variables are gone, and in a sub-agent thread the working directory resets too. So pass the worktree path explicitly from here on. Prefix later commands with `cd <worktree> &&`, hand the path to the code-review skill in Step 5, and reuse both paths in Step 7.
 
 Don't re-derive the worktree path with a `garden-*` glob. Another garden run may have a worktree of its own, and both `cd` and `git worktree remove` fail when the glob matches more than one.
 
@@ -118,24 +118,26 @@ Run the project's tests, linters, and build, and make sure they pass, then commi
 
 ## Step 5: Self-review
 
-Dispatch two sub-agents to review the change. Tell them:
+Invoke the code-review skill on the change, and follow its method. Give it the worktree path from Step 1 as the repository to review -- the change is the `garden/` branch against the main branch -- and the finding you selected in Step 3. Pass these as its additional concerns for the reviewers:
 
-- They are competing with another agent to find issues
-- They should review both correctness and whether the fix introduces new problems (e.g., updating a doc reference that accidentally breaks another cross-reference)
-- They should verify the fix actually addresses the finding -- not just that it's a valid change, but that it's the right change
-- For a code change, they should check that behavior and public interfaces are unchanged, and run the tests themselves rather than take your word for it
-- For removed or combined tests, they should check each one: was it really useless, and is every case that mattered still covered?
-- Whichever agent finds more real issues wins honour and glory
+- Check that the fix doesn't introduce new problems (e.g., updating a doc reference that accidentally breaks another cross-reference)
+- Verify the fix actually addresses the finding -- not just that it's a valid change, but that it's the right change
+- For a code change, check that behavior and public interfaces are unchanged, and run the tests yourself rather than take the author's word for it
+- For removed or combined tests, check each one: was it really useless, and is every case that mattered still covered?
+
+In Claude Code, code-review runs a panel of reviewers from three model families, so each round takes minutes, not seconds.
+
+If code-review stops because a reviewer changed files in the worktree, stop here too: don't ship, and tell the user what changed.
 
 ## Step 6: Iterate
 
-If the reviewers find problems:
+If the review surfaces problems:
 
 1. Address the feedback
 2. Commit the fix
-3. Re-run the competing review
+3. Run Step 5 again, as a fresh code-review round
 
-Cap at **3 iterations**. If after 3 rounds there are still concerns, proceed to shipping but include the unresolved concerns in the PR description.
+Cap at **3 rounds** of review. If concerns remain after the third, proceed to shipping but include the unresolved concerns in the PR description.
 
 ## Step 7: Ship
 

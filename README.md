@@ -53,7 +53,7 @@ ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 - **atproto** - Guide for building on the AT Protocol (the "atmosphere"): authoring Lexicons, building app views, identity, repositories, XRPC, OAuth, the firehose, with Go (indigo) examples first-class
 - **bluesky** - Guide for posting content to the Bluesky social network using the bsky terminal app
 - **bombadil** - Guide for testing web UIs with [Bombadil](https://github.com/antithesishq/bombadil), property-based testing that explores a web app in a real browser and checks correctness properties
-- **code-review** - Guide for making code reviews using competing agents to find architecture and implementation issues
+- **code-review** - Guide for making code reviews: competing reviewers find architecture and implementation issues, drawn in Claude Code from three model families (Claude, OpenAI via codex, Gemini via agy)
 - **dad-joke** - Tell the user a dad joke and then explain it
 - **datastar** - Guide for building interactive web UIs with Datastar and gomponents-datastar
 - **define-task** - Define a task before work starts: interview the user, agree on a goal, and agree on how to verify the goal is met
