@@ -209,7 +209,7 @@ Verification, all under the session scratchpad:
 
 ### Why
 
-The per-run configuration makes agy unable to write, so the snapshot no longer pays for its complexity; it could never undo damage or see ignored files anyway. Dropping the `.git` `--add-dir` means worktree-isolated builders run a command the harness accepts, so they get a Gemini review instead of a Claude substitute. Telling every reviewer that tests may not run matches what the sandboxes allow (codex's `-s read-only` already blocked `go test` writes), and puts the test run where it can be trusted: with the orchestrator.
+The per-run configuration was described as making agy unable to write, so the snapshot no longer pays for its complexity; it could never undo damage or see ignored files anyway. (The self-review below found that this holds for the workspace only.) Dropping the `.git` `--add-dir` means worktree-isolated builders run a command the harness accepts, so they get a Gemini review instead of a Claude substitute. Telling every reviewer that tests may not run matches what the sandboxes allow (codex's `-s read-only` already blocked `go test` writes), and puts the test run where it can be trusted: with the orchestrator.
 
 ### What worked
 
@@ -237,6 +237,29 @@ Deciding where the agy-only prompt lines go. The lead asked for the agy prompt t
 - The planted-bug run had git history (see above); the no-history review is exercised only by the self-review on this worktree.
 - To validate: read the agy section of `/skills/second-opinion/SKILL.md` and code-review's step 3 together, and check that code-review copies no mechanics from it.
 
+**Self-review of `f53f0eb`**, following this worktree's `/skills/code-review/SKILL.md` by hand on the diff `977164f..f53f0eb`:
+
+- **Panel:**
+  - Claude (fable): about 8.3 minutes. It ran its own agy probes in a scratch directory.
+  - OpenAI gpt-6.2-astra, high (codex): about 3 minutes, `sandbox: read-only`.
+  - Gemini (agy, configured model): exit 0, `SUCCESS`, 430 seconds, a 13297-byte review, empty `agy.log`. It ran the new read-only command from this worktree with only `--add-dir <DIR>/input`, and the harness accepted it. It opened with "`git status --short` exited with code 128 (`fatal: not a git repository: (null)`) ... this review relies on changes.diff and the workspace files". This is the real no-git-history case, and agy still produced a full review.
+- **Promoted for seriousness, verified, not fixed: the configuration isn't read-only outside the workspace** (Claude). In a scratch repo whose linked worktree and main checkout are both under `/private/tmp`, agy run with the exact documented flags executed `git add a.txt` (exit 0) and `git commit -m probe` (exit 0, `[feature 3cb1bd0] probe`), while `touch b.txt` failed with `Operation not permitted`. I confirmed it: `git -C <reviewer-probe>/wt log --oneline -3` shows `3cb1bd0 probe`, and the reviewer's `outside/w1.txt`, written by agy's shell outside the workspace, exists. The research agent's own runs show the same: `agy-ro/runs/20-sbx-denydot-outside.txt` exists. Repositories under `~/Developer` are protected only because the sandbox blocks the main `.git` under `$HOME` entirely; whether shell writes elsewhere under `$HOME` are blocked is untested. This undermines the premise for dropping the snapshot, so it goes back to the lead as a question rather than a redesign. I corrected second-opinion's text so it no longer claims more than the workspace is read-only.
+- **Consensus issues, fixed:**
+  - **Hard-coded `/Users/maragubot`** (agy rated it serious, Claude minor). Markus runs fabrik on a MacBook Pro and a Linux `pi3` too (`/hooks/scripts/AGENTS.md`), where the plugins deny would silently match nothing. I verified that agy doesn't expand `~` (a probe with `read_file(~/.gemini/config/plugins)` read `code-review/SKILL.md` successfully), and that splicing `'"$HOME"'` into the single-quoted JSON works (the same probe then got `Matches user-configured deny rule.` and `head: ...: Operation not permitted`, and `touch t.txt` still failed). The command now uses the splice.
+  - **`[comments]` second-opinion named code-review** (3 of 3). Removed.
+  - **`--add-dir "$DIR"` in second-opinion's review bullet** (codex and agy) exposed codex's answer to agy when asking both. Now `$DIR/input`.
+  - **Saved deny rules replaced** (3 of 3; codex rated it serious). Documented that the per-run `deny` replaces saved deny rules and to add any to it. The Claude reviewer reports the saved settings hold only `permissions.allow` today.
+  - **Follow-up copied the security JSON** (codex; Claude noted it also needs `--add-dir`). The follow-up is now "the core command again, with `-r` before `-p`, every other flag kept".
+  - **`jq -r .response` writes `null`** (agy and Claude). Now `.response // empty` in second-opinion too.
+  - **code-review copied agy's `jetski` string** (agy and Claude). It points at second-opinion's agy section instead.
+- **Promoted, verified, fixed in the docs: file-tool access outside the workspace ends the run** (Claude). Its probe logs hold `jetski: no output produced — a tool required the "read_file" permission that headless mode cannot prompt for, so it was auto-denied.`, with `status` `SUCCESS` and an empty response. second-opinion now lists it as a second early-exit case next to `BypassSandbox`, and the brief tells reviewers to keep their reads to the repository and the diff.
+- **Also fixed:** the garbled "may block running tests, or git history" sentence in code-review; the plugins deny overstating what it stops (skills installed elsewhere stay visible, so the "do the review yourself" line still matters).
+- **Not fixed, for the lead:**
+  - `--print-timeout 600s` against code-review's 20-minute wait (agy and Claude, minor). This self-review's agy run took 430 seconds on a small Markdown diff.
+  - A reviewer that couldn't read the diff but returns a non-empty review still counts (codex, serious). The claim holds in principle, but the diff sits in an added directory agy reads fine, and an out-of-workspace read now ends the run empty, which the existing check catches.
+  - `BypassSandbox` named in the shared brief (Claude, nitpick): kept, because the lead's brief asked for it in agy's prompt and the brief is shared.
+  - "Run the tests and linters yourself" has no step or report slot in code-review (Claude, minor), and second-opinion's "Writing the prompt" still praises git-history digging (Claude, minor).
+
 ### Future work
 
-None beyond the timeout question above.
+The lead must decide whether dropping the snapshot still stands, given that agy can write outside its workspace (see the self-review). Also open: the `--print-timeout` value for code-review.

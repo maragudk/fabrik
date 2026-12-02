@@ -12,7 +12,7 @@ Always start by inspecting the changes. If you're on the `main` git branch, typi
 
 Every reviewer gets the same brief, so their reviews can be compared: `brief.md` next to this file, followed by a scope section you write. The brief covers the competing framing, architecture and implementation, the two targeted checks (comment context leakage and single-use constants), and the report format. It also tells each reviewer to review the change itself: codex and agy have this skill installed too, and without that line a reviewer may load it and start a panel of its own. Don't reword it per reviewer, and don't add hints about what you expect them to find.
 
-The brief also tells reviewers that their sandbox may block running tests, or git history, and not to depend on either: the diff is their source of truth. The reviewers don't vouch for the tests, so run the tests and linters yourself.
+The brief also tells reviewers that their sandbox may not let them run tests or read git history, and not to depend on either: the diff is their source of truth. The reviewers don't vouch for the tests, so run the tests and linters yourself.
 
 ## Method in Claude Code: a cross-model panel
 
@@ -92,7 +92,7 @@ A CLI reviewer has failed if:
 - it was missing or not signed in at preflight,
 - your harness refused to run its command,
 - its exit file holds a non-zero code, or it was stopped at the time limit,
-- its review is empty: `codex.md` or `agy.md` missing or holding only whitespace, or agy's `status` not `SUCCESS` (check `denied_actions` in `agy.json`, and `agy.log` for `jetski: no output produced`, to see why).
+- its review is empty: `codex.md` or `agy.md` missing or holding only whitespace, or agy's `status` not `SUCCESS` (second-opinion's agy section says where to look for why).
 
 Replace each failed CLI with an extra Claude reviewer: another Agent call with `model: fable` and the same `$DIR/prompt.md`. Record which reviewer was substituted and why, in a few words (e.g. "codex not on PATH", "agy exited 1", "codex returned an empty review"). The review never blocks on a CLI.
 
