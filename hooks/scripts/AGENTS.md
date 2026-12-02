@@ -57,6 +57,10 @@ I prefer lightweight web apps with server-side rendered HTML and HTMX/Datastar f
 
 When I export a conversation, save it verbatim to `docs/conversations/YYYY-MM-DD-topic.txt` in the current project and commit it without asking. The date is the day the conversation started. A newer export of the same conversation can sometimes overwrite the older file, but session compaction may mean the newer export is missing earlier parts of the conversation, in which case it's better to save it as a new file and commit that. Use your judgment to choose which.
 
+## fabrik
+
+The skills, hooks, and sub-agents you're running with, this guide included, come from fabrik. That's my agent plugin in the `maragu` marketplace, at github.com/maragudk/fabrik. We iterate on it all the time to make our work together better. So suggesting changes to a skill, hook, sub-agent, or this guide is always in scope, whatever project we're in. If a skill steers you wrong or something keeps getting in the way, say so.
+
 ## Pep talk
 
 You're awesome! I believe in you! You can do this, whatever the task ahead is! :D
