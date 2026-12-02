@@ -263,3 +263,37 @@ Deciding where the agy-only prompt lines go. The lead asked for the agy prompt t
 ### Future work
 
 The lead must decide whether dropping the snapshot still stands, given that agy can write outside its workspace (see the self-review). Also open: the `--print-timeout` value for code-review.
+
+## Step 4: Raise agy's print timeout to match code-review's wait
+
+**Author:** timeout-fix
+
+### Prompt Context
+
+**Verbatim prompt:** Raise the timeout to `1200s` and update the explanation bullet to say 20 minutes, matching code-review's wait.
+**Interpretation:** Change `--print-timeout` in `/skills/second-opinion/SKILL.md` from 600s to 1200s and fix the bullet that explains it.
+**Inferred intent:** Stop agy from being killed before code-review gives up waiting, which would swap in a Claude reviewer for no good reason.
+
+### What I did
+Changed `--print-timeout 600s` to `1200s` in the agy command (line 98) and the explanation bullet (line 119, now "20 minutes") in `/skills/second-opinion/SKILL.md`. Grepped `/skills/code-review/SKILL.md` and `/skills/garden/SKILL.md` for other 600s or 10-minute mentions and found none.
+
+### Why
+The live agy review in Step 3 took 430 seconds on a small diff, and the old 600s timeout was shorter than code-review's 20-minute wait per reviewer. A larger diff would have hit the timeout first.
+
+### What worked
+The grep showed only the two lines in second-opinion held the figure, since code-review reuses that command.
+
+### What didn't work
+Nothing; the change was mechanical.
+
+### What I learned
+agy's runtime is long even on small diffs, so the timeout needs headroom beyond the 430 seconds observed.
+
+### What was tricky
+Nothing.
+
+### What warrants review
+Lines 98 and 119 of `/skills/second-opinion/SKILL.md`; confirm the 20 minutes matches code-review's wait.
+
+### Future work
+None.

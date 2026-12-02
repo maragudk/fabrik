@@ -95,7 +95,7 @@ codex exec review --base main -o "$DIR/review.md" </dev/null > "$DIR/review.log"
 ### Core command
 
 ```sh
-cd <repo root> && agy --output-format json --print-timeout 600s --sandbox \
+cd <repo root> && agy --output-format json --print-timeout 1200s --sandbox \
   --settings '{"agentMode":"","toolPermission":"proceed-in-sandbox","permissions":{"allow":[],"deny":["write_file(.)","read_file('"$HOME"'/.gemini/config/plugins)"]}}' \
   -p "$(cat "$DIR/prompt.md")" > "$DIR/agy.json" 2> "$DIR/agy.log"
 ```
@@ -116,7 +116,7 @@ Reads, `grep`, `git log`, and `git diff` work, and so does the file-reading tool
 
 So tell the model in the prompt to read only inside its workspace, never to set `BypassSandbox`, and to report a failing command and carry on instead.
 
-- `--print-timeout 600s` ends a run that hasn't finished in 10 minutes, rather than letting it hang.
+- `--print-timeout 1200s` ends a run that hasn't finished in 20 minutes, rather than letting it hang.
 - `-p` (print mode) is the non-interactive mode. It takes the prompt as its value and does **not** read stdin (`-p -` sends a literal `-`), so pass the file contents with `"$(cat ...)"`. Keep `-p` last: if another flag follows `-p` directly, agy takes that flag as the prompt and exits with an error.
 - There is no `-C`: agy's workspace is the process working directory, so `cd` as part of the same command. Add `--add-dir <dir>` for more directories.
 - **In a git worktree under your home directory, agy has no git history.** A worktree's git metadata lives in the main checkout's `.git`, outside the workspace, and the sandbox blocks reads under your home directory outside the workspace, so git commands fail with `fatal: not a git repository: (null)`. Don't add that `.git` with `--add-dir` or an allow rule to get around it: give agy what it needs as files instead, such as the diff, and tell it in the prompt that git history may be unavailable.
