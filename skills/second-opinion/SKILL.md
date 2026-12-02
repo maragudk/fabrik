@@ -16,8 +16,6 @@ Consult another model -- OpenAI's through the `codex` CLI, or Google's Gemini th
 
 The sections on writing the prompt, verifying, and relaying apply to both CLIs.
 
-The code-review skill also runs codex and agy, as two of its reviewers, and points at the sections below for the commands. That is part of code-review's own method, not a use of this skill: this skill still runs only when the user asks for a second opinion.
-
 ## Shared setup
 
 Use a working directory in the session scratchpad, and write the prompt to a file. A file avoids shell-quoting pain and keeps a record of what was asked:

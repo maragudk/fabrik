@@ -118,7 +118,7 @@ Run the project's tests, linters, and build, and make sure they pass, then commi
 
 ## Step 5: Self-review
 
-Invoke the code-review skill on the change, and follow its method. Give it the worktree path from Step 1 as the repository to review -- the change is the `garden/` branch against the main branch -- and the finding you selected in Step 3. Pass these as its additional concerns for the reviewers:
+Invoke the code-review skill on the change, and follow its method. Give it the worktree path from Step 1 as the repository to review -- the change is the `garden/` branch against the main branch. Pass as its additional concerns the finding you selected in Step 3, and these checks for the reviewers:
 
 - Check that the fix doesn't introduce new problems (e.g., updating a doc reference that accidentally breaks another cross-reference)
 - Verify the fix actually addresses the finding -- not just that it's a valid change, but that it's the right change
@@ -127,7 +127,7 @@ Invoke the code-review skill on the change, and follow its method. Give it the w
 
 In Claude Code, code-review runs a panel of reviewers from three model families, so each round takes minutes, not seconds.
 
-If code-review stops because a reviewer changed files in the worktree, stop here too: don't ship, and tell the user what changed.
+If code-review stops because files in the worktree changed during the review, stop here too: don't ship, and tell the user what changed.
 
 ## Step 6: Iterate
 
