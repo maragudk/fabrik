@@ -122,19 +122,19 @@ Invoke the code-review skill on the change, and follow its method. Give it the w
 
 - Check that the fix doesn't introduce new problems (e.g., updating a doc reference that accidentally breaks another cross-reference)
 - Verify the fix actually addresses the finding -- not just that it's a valid change, but that it's the right change
-- For a code change, check that behavior and public interfaces are unchanged, and run the tests yourself rather than take the author's word for it
+- For a code change, check from the code and its tests that behavior and public interfaces are unchanged, rather than take the author's word for it
 - For removed or combined tests, check each one: was it really useless, and is every case that mattered still covered?
 
-In Claude Code, code-review runs a panel of reviewers from three model families, so each round takes minutes, not seconds.
+The reviewers' sandboxes may not let them run tests, so running them stays your job: Step 4 did for this commit, and Step 6 does for each fix.
 
-If code-review stops because files in the worktree changed during the review, stop here too: don't ship, and tell the user what changed.
+In Claude Code, code-review runs a panel of reviewers from three model families, so each round takes minutes, not seconds.
 
 ## Step 6: Iterate
 
 If the review surfaces problems:
 
 1. Address the feedback
-2. Commit the fix
+2. Run the tests, linters, and build again, then commit the fix
 3. Run Step 5 again, as a fresh code-review round
 
 Cap at **3 rounds** of review. If concerns remain after the third, proceed to shipping but include the unresolved concerns in the PR description.

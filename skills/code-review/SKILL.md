@@ -12,6 +12,8 @@ Always start by inspecting the changes. If you're on the `main` git branch, typi
 
 Every reviewer gets the same brief, so their reviews can be compared: `brief.md` next to this file, followed by a scope section you write. The brief covers the competing framing, architecture and implementation, the two targeted checks (comment context leakage and single-use constants), and the report format. It also tells each reviewer to review the change itself: codex and agy have this skill installed too, and without that line a reviewer may load it and start a panel of its own. Don't reword it per reviewer, and don't add hints about what you expect them to find.
 
+The brief also tells reviewers that their sandbox may block running tests, or git history, and not to depend on either: the diff is their source of truth. The reviewers don't vouch for the tests, so run the tests and linters yourself.
+
 ## Method in Claude Code: a cross-model panel
 
 Same-family reviewers share blind spots, so in Claude Code the panel spans three model families, all on the same brief and run in parallel:
@@ -33,7 +35,7 @@ mkdir -p "$DIR/input"
 
 Shell variables don't survive from one command to the next, so note the resolved path and write it out in full in every later command; `$DIR` below stands for it. As in second-opinion's "Shared setup", `$DIR` is never the repository under review, and scope boundaries that forbid working outside the workspace aren't aimed at these scratch files, nor at reading this skill's own files and second-opinion's.
 
-Capture the change to `$DIR/input/changes.diff`. It gets a directory of its own because agy is given read and write access to it, and the reviews land in `$DIR`:
+Capture the change to `$DIR/input/changes.diff`. It gets a directory of its own because agy is given access to it, and the reviews land in `$DIR`:
 
 - On the main branch: `git -C <repo root> diff --cached`, or `git -C <repo root> diff HEAD` when nothing is staged.
 - On another branch: `git -C <repo root> diff <merge base>`, where `<merge base>` is the output of `git -C <repo root> merge-base <main branch> HEAD`. This holds committed and uncommitted changes to tracked files.
@@ -49,17 +51,6 @@ Write `$DIR/prompt.md`: the contents of `brief.md`, followed by this scope secti
 - New untracked files, part of the change: <list, or "none">
 - Additional concerns from the caller: <the caller's concerns and any context it gave, or "none">
 ```
-
-Snapshot the repository's state before any reviewer starts. agy has no read-only sandbox and can edit files headless, so this is how you'll know whether it did. Run these as separate commands -- harnesses that guard git usage may refuse a compound one:
-
-```sh
-mkdir -p "$DIR/before"
-git -C <repo root> status --porcelain=v2 --branch --untracked-files=all > "$DIR/before/status.txt"
-git -C <repo root> diff HEAD --binary > "$DIR/before/tracked.diff"
-git -C <repo root> ls-files --others --exclude-standard | git -C <repo root> hash-object --stdin-paths > "$DIR/before/untracked.txt"
-```
-
-The status records HEAD, the branch, and which files changed; the diff records the content of tracked changes; the hashes record the content of new untracked files. Ignored files aren't covered.
 
 ### 2. Preflight
 
@@ -78,7 +69,7 @@ Start all three reviewers at once, in one message, leaving out any CLI that fail
 
 - **Claude:** an Agent call with `model: fable`, whose prompt is the contents of `$DIR/prompt.md`, verbatim.
 - **codex:** second-opinion's codex "Core command", as a background Bash task, with `-C <repo root>`, `-s read-only`, the prompt from `$DIR/prompt.md`, `-o "$DIR/codex.md"`, and the event stream to `$DIR/codex.log`. Append `; echo $? > "$DIR/codex.exit"` so you can tell when it has finished and how.
-- **agy:** second-opinion's agy "Core command", as a background Bash task, with `--output-format json`, the output to `$DIR/agy.json` and stderr to `$DIR/agy.log`. Add `--add-dir "$DIR/input"` so agy can read the diff, plus the `--add-dir` for the git common directory when the repository is a worktree, as that section explains. Keep `-p` last. Append `; echo $? > "$DIR/agy.exit"`.
+- **agy:** second-opinion's agy "Core command", as a background Bash task, with its read-only `--sandbox` and `--settings` flags unchanged, the output to `$DIR/agy.json`, and stderr to `$DIR/agy.log`. Add `--add-dir "$DIR/input"` so agy can read the diff. Add nothing for a worktree's git directory: in a worktree agy may have no git history, and reviews from the diff and the worktree's files, as that section explains. Keep `-p` last. Append `; echo $? > "$DIR/agy.exit"`.
 
 Omit model and effort flags for both CLIs, so the user's configuration decides (second-opinion's "Model and effort" sections). Never pass a Claude model to agy.
 
@@ -101,19 +92,11 @@ A CLI reviewer has failed if:
 - it was missing or not signed in at preflight,
 - your harness refused to run its command,
 - its exit file holds a non-zero code, or it was stopped at the time limit,
-- its review is empty: `codex.md` or `agy.md` missing or holding only whitespace, or agy's `status` not `SUCCESS` (check `denied_actions` in `agy.json` to see why).
+- its review is empty: `codex.md` or `agy.md` missing or holding only whitespace, or agy's `status` not `SUCCESS` (check `denied_actions` in `agy.json`, and `agy.log` for `jetski: no output produced`, to see why).
 
 Replace each failed CLI with an extra Claude reviewer: another Agent call with `model: fable` and the same `$DIR/prompt.md`. Record which reviewer was substituted and why, in a few words (e.g. "codex not on PATH", "agy exited 1", "codex returned an empty review"). The review never blocks on a CLI.
 
-### 6. Check that the repository is unchanged
-
-After every reviewer has finished, run the snapshot commands again into `$DIR/after/` and compare: `diff -r "$DIR/before" "$DIR/after"`.
-
-If anything changed, something edited the repository during the review. A reviewer -- agy above all -- is the likely cause, but the snapshot can't tell: the user or another session may have edited it too. **Stop.** Report what changed (the differing lines, and `git status` for detail), and don't go on to synthesize the review. If you are reviewing your own work, don't go on to address findings or commit either: hand back to whoever you report to. **Never revert the change yourself**: the code under review may itself be uncommitted, and a checkout or reset could destroy it. The caller or the user decides what to keep.
-
-If nothing changed, say so in the report.
-
-### 7. Attribute each review
+### 6. Attribute each review
 
 Name each reviewer by family and, where known, model:
 
@@ -125,7 +108,7 @@ Then apply the rules in "Surfacing issues".
 
 ## Method in Codex and Antigravity
 
-The cross-model panel is Claude Code only. In Codex and Antigravity, dispatch two subagents of the same family instead, both on the same brief: `brief.md` plus the scope section from step 1. Point the scope section at the change itself, e.g. "branch foo against main, including uncommitted changes", rather than at a diff file, and skip the rest of the Claude Code method: the scratch directory, the preflight, the snapshot, and the CLIs. Run them on the most capable model available: in Codex, use `gpt-6.2-astra`; in Antigravity, use `TypeName: "research"` and `Model: "pro"`. Reviewing is where depth pays off, regardless of which model wrote the code.
+The cross-model panel is Claude Code only. In Codex and Antigravity, dispatch two subagents of the same family instead, both on the same brief: `brief.md` plus the scope section from step 1. Point the scope section at the change itself, e.g. "branch foo against main, including uncommitted changes", rather than at a diff file, and skip the rest of the Claude Code method: the scratch directory, the preflight, and the CLIs. Run them on the most capable model available: in Codex, use `gpt-6.2-astra`; in Antigravity, use `TypeName: "research"` and `Model: "pro"`. Reviewing is where depth pays off, regardless of which model wrote the code.
 
 ## Surfacing issues
 
@@ -138,6 +121,6 @@ Signal-to-noise ratio matters more than completeness. When reporting back to the
 
 Structure the report like this:
 
-- **Panel:** each reviewer with its attribution, any substitution and why, and, in Claude Code, the result of the unchanged-repository check.
+- **Panel:** each reviewer with its attribution, and any substitution and why.
 - **Issues:** each with its location, what's wrong, the reviewer(s) that found it, and its label: consensus (2 of 3 or 3 of 3; both, in a two-reviewer panel), promoted for seriousness (with what you verified), or targeted check.
 - **Dropped:** a one-line count of single-reviewer issues you dropped, and any you dropped because their claim didn't hold.

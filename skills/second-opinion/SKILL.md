@@ -95,35 +95,47 @@ codex exec review --base main -o "$DIR/review.md" </dev/null > "$DIR/review.log"
 ### Core command
 
 ```sh
-cd <repo root> && agy --output-format json \
+cd <repo root> && agy --output-format json --print-timeout 600s --sandbox \
+  --settings '{"agentMode":"","toolPermission":"proceed-in-sandbox","permissions":{"allow":[],"deny":["write_file(.)","read_file(/Users/maragubot/.gemini/config/plugins)"]}}' \
   -p "$(cat "$DIR/prompt.md")" > "$DIR/agy.json" 2> "$DIR/agy.log"
 ```
 
-- agy has no read-only mode, and headless it can edit files in the workspace. Say in the prompt that this is a read-only consultation: read and run commands freely, but change no files. Check `git status` afterwards. Don't use `--mode plan` for this: the model then writes an implementation plan and asks for approval instead of answering.
+agy has no read-only mode, and by default it can edit files headless. The `--sandbox` and `--settings` flags make this one run read-only, without touching the saved settings in `~/.gemini/antigravity-cli/settings.json`. Don't change that file, and don't drop any part of the configuration:
 
+- `--sandbox` turns on agy's terminal sandbox.
+- `"agentMode":""` selects Default mode, which `--mode` can't. Don't use `--mode plan`: the model then writes an implementation plan and asks for approval instead of answering.
+- `"toolPermission":"proceed-in-sandbox"` auto-approves commands that run inside the sandbox. Without it, Default mode denies even `cat`.
+- `deny write_file(.)` denies the write and edit tools on the workspace root. It also makes the sandbox deny shell writes there, so `echo >`, `rm`, `touch`, `mkdir`, and `git commit` fail with `Operation not permitted`.
+- `deny read_file(<plugins dir>)` stops agy reading its installed skills, so it can't load one -- code-review, say -- and start agents of its own. `--disable-slash-commands` does not stop skills loading.
+- `"allow":[]` drops the saved allow rules for this run. Each key under `permissions` replaces its saved value, and keys left out keep theirs. `--settings` rejects unknown keys, and also takes a file path instead of inline JSON.
+
+Reads, `grep`, `git log`, `git diff`, and the file-reading tool all work. A denied action goes back to the model as an error and it carries on; sub-agents it starts inherit the same limits. One case ends the run early: if the model sets `BypassSandbox` on a command, headless mode denies it, and the run ends with an empty `response` and `jetski: no output produced` in `agy.log`. No setting turns the bypass off, so tell the model in the prompt never to set `BypassSandbox`, and to report a failing command and carry on instead.
+
+- `--print-timeout 600s` ends a run that hasn't finished in 10 minutes, rather than letting it hang.
 - `-p` (print mode) is the non-interactive mode. It takes the prompt as its value and does **not** read stdin (`-p -` sends a literal `-`), so pass the file contents with `"$(cat ...)"`. Keep `-p` last: if another flag follows `-p` directly, agy takes that flag as the prompt and exits with an error.
 - There is no `-C`: agy's workspace is the process working directory, so `cd` as part of the same command. Add `--add-dir <dir>` for more directories.
-- **In a git worktree, also pass `--add-dir "$(git -C <repo root> rev-parse --git-common-dir)"`.** agy sandboxes shell commands to the workspace, and a worktree's git metadata lives in the main checkout's `.git`. Without it, every git command fails with `fatal: not a git repository: (null)`, and the model may go on without the history and not mention it.
-- `--output-format json` prints one object: `conversation_id`, `status`, `response` (the final answer), and `usage`. Extract the opinion with `jq -r .response "$DIR/agy.json" > "$DIR/answer.md"`. If `response` is empty, check `denied_actions` in the JSON to see what was blocked.
+- **In a git worktree under your home directory, agy has no git history.** A worktree's git metadata lives in the main checkout's `.git`, outside the workspace, and the sandbox blocks reads under your home directory outside the workspace, so git commands fail with `fatal: not a git repository: (null)`. Don't add that `.git` with `--add-dir` or an allow rule to get around it: give agy what it needs as files instead, such as the diff, and tell it in the prompt that git history may be unavailable.
+- `--output-format json` prints one object: `conversation_id`, `status`, `response` (the final answer), and `usage`. Extract the opinion with `jq -r .response "$DIR/agy.json" > "$DIR/answer.md"`. If `response` is empty, check `denied_actions` in the JSON to see what was blocked, and `agy.log` for `jetski: no output produced`.
 - Use `--output-format stream-json` if you need to see what it did: every tool call and command, one JSON event per line. Like the codex log it is large -- grep it, don't cat it.
 - Unlike codex, agy has network access (`search_web`, `read_url_content`) and can look things up itself. Paste local-only context (`gh` output, logs, conversation context) into the prompt all the same.
 - There is no image-attachment flag; give the image's file path in the prompt, and the model reads it with its file tools.
-- There is no dedicated review mode. For code review, capture the diff to a file in `$DIR`, point the prompt at it, and borrow codex's reviewer stance: only definite bugs introduced by the change, no pre-existing issues, no findings is better than speculation.
+- There is no dedicated review mode. For code review, capture the diff to a file in `$DIR`, add `--add-dir "$DIR"` so agy can read it, point the prompt at it, and borrow codex's reviewer stance: only definite bugs introduced by the change, no pre-existing issues, no findings is better than speculation.
 
 ### Model and effort
 
 Omit `--model` and `--effort` by default; the user's configuration picks the model. Model ids carry the effort as a suffix (e.g. `gemini-4-carbon-high`), and `agy models` lists them all. The `json` output does not name the model. Neither does `stream-json`: its `init` event carries the working directory and tool list, not the model. To attribute it, read the `model` key in `~/.gemini/antigravity-cli/settings.json`.
 
 - The Gemini 4 line, strongest first: **Carbon**, **Neon**, **Hydrogen**. Carbon has `low`/`medium`/`high`. Neon and Hydrogen also have `xhigh`.
-- For a quick, cheap opinion: `--model gemini-3.8-flash-medium`.
+- For a quick, cheap opinion: `--model gemini-4-hydrogen-medium`.
 - agy also serves Claude models. Never pick one for a second opinion -- asking Claude about Claude's answer is an echo, not a second opinion.
 
 ### Follow-ups
 
-Continue the conversation with the `conversation_id` from `agy.json`, from the same working directory:
+Continue the conversation with the `conversation_id` from `agy.json`, from the same working directory. `--settings` lasts for one run only, so pass the same `--sandbox` and `--settings` flags again:
 
 ```sh
-cd <repo root> && agy --output-format json \
+cd <repo root> && agy --output-format json --print-timeout 600s --sandbox \
+  --settings '{"agentMode":"","toolPermission":"proceed-in-sandbox","permissions":{"allow":[],"deny":["write_file(.)","read_file(/Users/maragubot/.gemini/config/plugins)"]}}' \
   -r <conversation-id> -p "follow-up question" > "$DIR/agy-2.json" 2> "$DIR/agy-2.log"
 ```
 
