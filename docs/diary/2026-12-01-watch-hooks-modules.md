@@ -343,3 +343,269 @@ Nothing in code. The CLAUDE.md wording about sessions loading from the main chec
 ### Future work
 
 None agreed.
+
+## Step 8: Report weekly usage, with Fable's own window
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Oooh, can hooks see weekly usage as well?
+
+Followed by: "A message at every 5 percentage points of weekly usage. Can you also see Fable usage specifically?", "Only fabrik:lead", "Maybe we can, when the weekly usage notification is triggered, check for Fable usage with an API call like in ../claudeusage?", and "And this is also just a message for the session, right? I don't want to be notified"
+**Interpretation:** In `fabrik:lead` sessions only, tell the lead the account's weekly usage each time it reaches a new multiple of 5%, and include Fable's separate weekly window, fetched the way `claudeusage` does.
+**Inferred intent:** Let the lead see how much of the week's budget is gone, Fable in particular, when it chooses models for sub-agents.
+
+### What I did
+
+`$.session.usage()` already returns `rateLimits`, one entry per window, each with `kind`, `percentUsed`, and `resetsAt`. The declarations name only `five_hour` and `seven_day`, so to find out whether a Fable window came through under another name, I wrote a throwaway dev mod, `usage-probe`, that dumped `rateLimits` to the scratchpad. It found a single window, `{ "kind": "seven_day", "percentUsed": 36, "resetsAt": "2026-12-04T20:00:00.000Z" }`, and I deleted it.
+
+In a worktree, I split `check` in `/hooks/modules/session-watch.ts` into `checkContext` and a new `checkWeekly`. That rounds the figure down to a multiple of 5 and compares it with a new `$.state` atom, `fabrik.leadWeeklyStep` (initially -1, declared in `/types/index.d.ts`). It reports only when the step rises, so a big jump gives one report, and a lower step (the weekly reset) is stored without a message. The first live test, before Fable, had a lead quote "Weekly usage (informational, no reply needed): the account's 7-day usage window is at 36%. It resets 2026-12-04 20:00 UTC. Every session on the account draws from it."
+
+While that test ran, Markus pointed at `../claudeusage`, which calls `GET https://api.anthropic.com/api/oauth/usage` with the `anthropic-beta: oauth-2025-04-20` header and picks the `limits` entry with `kind: "weekly_scoped"` and `scope.model.display_name` "Fable". `readFableWeekly` does the same through `$.session.authorize()` and `$.http.fetch(USAGE_URL, { auth: handle })`, only when there's a report to make. Any failure (signed out, non-200 response, a changed shape) leaves Fable out of the report instead of failing. `/.claude-plugin/plugin.json` now declares `"network": { "hosts": ["api.anthropic.com"] }`. Thirty tests pass, including Fable present, the endpoint down, and signed out.
+
+A second live lead session quoted: "Weekly usage (informational, no reply needed): the account's 7-day usage window is at 36%. It resets 2026-12-04 20:00 UTC. Fable has a weekly window of its own, at 41%. It resets 2026-12-04 20:00 UTC. Every session on the account draws from these." Committed as `8ff29d3`, with the README entry updated.
+
+### Why
+
+Weekly usage is shared by every session on the account, and the lead is the one choosing which models its sub-agents run on, so it's the one that needs the figure. Restricting the report to the lead also keeps each crossing from reaching every open session.
+
+### What worked
+
+- Probing the real `$.session.usage()` output before designing settled the Fable question in one turn.
+- `$.session.authorize()` gives the module an opaque handle, and the engine attaches the credential itself, so unlike `claudeusage` the module never reads the Keychain or sees the token.
+- `claude plugin validate .` pointed out the missing host declaration itself.
+
+### What didn't work
+
+`claude plugin validate .` flagged the new fetch until `network.hosts` was declared:
+
+```
+Hosts: api.anthropic.com
+Hosts not read for: modules (1), hooks (1), skills (28)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+```
+
+Validating the probe dev mod again reported the plugin directory's submission checks (`✘ Found 2 problems the plugin directory refuses a submission for`), which don't matter for a throwaway. Nothing else failed.
+
+### What I learned
+
+- The session's own usage figures carry no per-model windows. Fable's weekly window is only in the undocumented `/api/oauth/usage` response.
+- The usage figure comes from the last API response, so checking it after each turn sees every change, and a timer would add nothing.
+- `$.http.fetch`'s `auth` option only works over https to a first-party host.
+
+### What was tricky
+
+Markus asked about notifications while the Fable work was underway. The answer was the existing design: `$.session.append` only, no toast, notification, or status line, and it never starts a turn.
+
+### What warrants review
+
+`checkWeekly` and `readFableWeekly` in `/hooks/modules/session-watch.ts`, in particular the reset rule (a lower step is stored quietly) and the Fable lookup's fallbacks.
+
+### Future work
+
+The endpoint is undocumented. If it changes, Fable silently drops out of the report, and nothing tells anyone.
+
+## Step 9: Show a context status line
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Ooh, let's try adding a status line for context usage over 35% for fabrik:lead, until it clears
+
+Followed by: "Just make it Context N% full" and "and push after"
+**Interpretation:** From the 35% nudge until context drops back under the 20% clear level, pin a line under the prompt showing the current context figure, in lead sessions only.
+**Inferred intent:** Keep the figure in front of Markus between the one-time nudge and the compaction.
+
+### What I did
+
+It came out of Markus asking "BTW where to toasts and status lines go?" The answer: both appear only in the Claude Code window and never reach the model. A toast stacks at the top right of the transcript and fades after 4 seconds. A status line stays pinned under the prompt until the plugin replaces it or clears it with `undefined`.
+
+In `checkContext`, the status line is set on every turn from the nudge onward with the current figure, and cleared together with the nudge flag below 20%. The first version read "Context N% full: /export, then /compact, when convenient" (or "Context N% full: /compact when convenient" without exports). A live lead session with the threshold lowered to 1% showed `⚠ fabrik: Context 5% full: /export, then /compact, when convenient` under the prompt. Committed as `e4465f6`, 33 tests passing.
+
+Markus cut the text to "Context N% full". Since `e4465f6` hadn't been pushed, I amended it to `c8d4934` and pushed it along with `503282a` and `8ff29d3`.
+
+### Why
+
+The nudge arrived once, in the model's context. The status line kept the figure visible to Markus himself.
+
+### What worked
+
+The live check with a lowered threshold showed what the code alone couldn't: Claude Code adds the `⚠ fabrik:` prefix itself.
+
+### What didn't work
+
+Nothing failed. The longer wording was simply more than Markus wanted.
+
+### What I learned
+
+`$.ui.status` holds one line per plugin, so a plugin with several things to show has to merge them into one line.
+
+### What was tricky
+
+The status line had to keep updating between 20% and 35% after a partial compaction, which meant the "already nudged" branch could no longer return early.
+
+### What warrants review
+
+Moot: step 10 removed the nudge and this status line a day later.
+
+### Future work
+
+None.
+
+## Step 10: Save conversation drafts before each compaction
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Interesting development: your harness now autocompacts at 400k tokens. Can we do autocompact hooks instead? So we export to docs/conversations/drafts/ or something automatically (if docs/conversations/ exists) and don't need the nudge at all?
+
+Followed by: "But the result isn't the same as running export?", "Are tool calls, tool results etc. in the raw transcripts? I don't want those. Just my text, that some tools were called (like from manual export), and model responses. Esssentially, I want a trace of what happened, what was decided etc. for later retrieval, without leaking too much or being overly verbose.", "I think it's fine to keep the summary, just build the transcript and don't alter it too much apart from what we agreed. Yes, build that.", "I think we should also update the lead's brief? I think we mention compaction and export somewhere", "And also, that it should check whether it's a compacted trace, and either replace or create a new conversation file (or even concat?) based on that.", and "I'd rather that the lead agent decides how best to save it. Checking for content that may change is fragile."
+**Interpretation:** Replace the 35% nudge with a `session.compact` hook that writes a readable trace of the conversation to `docs/conversations/drafts/` before every compaction, in lead sessions of projects that keep exports, and have the lead commit it.
+**Inferred intent:** With compaction happening on its own at 400k tokens, never lose the earlier conversation, and stop relying on a nudge that someone has to act on.
+
+### What I did
+
+`session.compact` fires for `manual`, `auto`, `plugin`, and `precompute` triggers and hands the hook `e.messages`: the transcript as data (role, text, tool uses), with `e.agentId` set for a subagent's own compaction. A precompute installs nothing, so it's skipped. Markus's answers to three questions set the scope: `fabrik:lead` only; a status line for as long as drafts wait, plus a message asking the agent to commit them "in the usual fashion"; and drafts left uncommitted.
+
+Markus interrupted me to ask whether the result would be the same as `/export`. It wouldn't: `/export` saves the terminal's rendering (banner, 80-column wrapping, "Ran 1 shell command (ctrl+o to expand)", timings), and mods have no access to that renderer. I proposed running a real `/export` near the 400k limit with the raw JSONL transcript as a fallback. Markus then said what he actually wanted: his text, which tools were used, and the model's text, without tool inputs or results. That made both the real `/export` and the raw transcript unnecessary.
+
+The rendering decisions in `renderTrace` in `/hooks/modules/session-watch.ts`:
+
+- User text as `❯ …`, model text as `⏺ …`, using `/export`'s marks, with continuation lines indented two spaces.
+- Tool use as one line per batch, names and counts only: `  (used Bash ×2, Read)`. Inputs and results never appear.
+- `<system-reminder>` blocks stripped, since they're the harness talking, not Markus.
+- The previous compaction's summary kept as is. I had planned to skip it in a later draft, but Markus said to keep it and not alter the transcript beyond what was agreed.
+- Slash commands rendered like `/export` does, as `❯ /compact` and `  ⎿ Compacted …`, with ANSI codes stripped and `<local-command-caveat>` rows dropped. This rule was added after the live test.
+
+`saveDraft` writes `docs/conversations/drafts/<local start date>-<first 8 of session id>-<n>.txt` with a header line, "Conversation trace saved by fabrik before a <trigger> compaction, <time> UTC. Session <id>.", creating the folder with `mkdir -p` through `$.process.run`. After `next(e)` returns, and only if the compaction wasn't skipped, the lead gets a `$.session.append` message naming the draft. On every main-loop turn, `showDrafts` sets "N conversation draft(s) to commit in docs/conversations/drafts/" as the status line, or clears it. The nudge, its status line, and the `leadContextNudged` atom went away.
+
+The live test ran in a lead session on a scratch copy of the worktree, which already had `docs/conversations/`. After one tool-using turn and `/compact`, the draft read exactly:
+
+```
+Conversation trace saved by fabrik before a manual compaction, 2026-12-02 08:58 UTC. Session 5a926328-8c35-4a08-9c0e-65c03696b740.
+
+❯ This is a test. Run ls docs with the Bash tool, then tell me in one sentence what is there.
+
+  (used Bash ×2)
+
+⏺ `docs` holds three entries: an `accomplishments.md` file and two directories, `conversations` and `diary`.
+```
+
+The status line showed `⚠ fabrik: 1 conversation draft to commit in docs/conversations/drafts/`, the lead quoted the commit request, and after a second `/compact` the status line went to 2. Draft 2 showed the slash-command problem (below), which I fixed and covered with a test. Committed as `d4e0bbd`, 30 tests passing.
+
+Then the lead's brief. The three lead definitions all had the same paragraph about having a sub-agent search `docs/conversations/` for missing details. All three now include `docs/conversations/drafts/` in that search. Only `/agents/lead.md` gained a paragraph about the hook, since the hook is Claude Code only. `/skills/memory/SKILL.md`'s `docs/conversations/` entry describes the drafts. I amended this into the unpushed commit as `e469e5a`.
+
+Markus then asked for the lead to tell a compacted trace from a first one. I built that into the hook: a draft whose first message starts with "This session is being continued from a previous conversation" counted as a continuation, and the hook's message told the lead either to append it to the committed file whose first line names the same session, or to commit it as a new file (replacing an earlier export it fully covers). The brief and the memory skill got the same rule (`ea84c2c`, 32 tests). Markus rejected it as fragile, since it depends on engine wording that can change. So I took the detection out. Every draft now gets the same message, which lists the three options (new file, replace an earlier export, append to an earlier trace of this session), leaves the choice to the lead, and gives the session ID. The brief says the same. One part of that round stayed: a per-session `$.state` counter, `fabrik.leadDraftCount`, because numbering taken from the files in `drafts/` restarted at 1 once the lead moved a draft out. Amended to `d1a17bd`, 31 tests, and pushed on Markus's "push".
+
+### Why
+
+Automatic compaction at 400k tokens means a nudge can come too late or be ignored. A hook that runs at the compaction itself covers manual, automatic, and plugin-started compactions alike.
+
+### What worked
+
+- Writing the trace from `e.messages` instead of from the transcript file: text and tool uses arrive separately, so leaving out inputs and results takes no parsing.
+- Two `/compact`s in one live session tested the numbering, the status line count, and a summary-bearing draft together.
+- Folding each round into the one unpushed commit kept `main` to a single commit for the feature.
+
+### What didn't work
+
+The first test run failed on the fixture's tool uses, 7 failing and 22 passing:
+
+```
+(fail) a compaction saves a trace: user text, tools used, model text, and nothing else [26.86ms]
+  HooksError: fabrik+test: next() passed an argument with messages[1] that has toolUses that are not a list of { tool_use_id, tool, input }
+```
+
+Adding `tool_use_id` to the fixture led to the next error, because the test's stand-in compaction answered `{ messages: [] }`, which the kit reads as no answer:
+
+```
+  HooksError: no implementation for session.compact
+```
+
+Answering `{ messages: e.messages.slice(-1) }` instead got as far as `AssertionError: expect(received).toBeDefined()`, because `$.clock.now()` needs `mock.clock`. With the clock mocked, 29 passed.
+
+The type check then failed on the `fs.write` mock's answer:
+
+```
+hooks/modules/session-watch.test.ts(46,18): error TS2345: ...
+          Property 'isSet' is missing in type '{ version: number; }' but required in type 'StoreSetResult'.
+```
+
+Answering `{ value: undefined }` fixed it. After the slash-command fix, `hooks/modules/session-watch.ts(162,43): error TS2532: Object is possibly 'undefined'.` needed `(output[1] ?? '')` for the regex group.
+
+In the live test, draft 2 rendered `/compact` as raw tags: `❯ <command-name>/compact</command-name>` with `<command-message>` and `<command-args>` lines, and `❯ <local-command-stdout>[2mCompacted (ctrl+o to see full summary)[22m</local-command-stdout>`. That's where the slash-command rendering rule came from.
+
+A search with `grep -rn -i "docs/conversations" --include=*.md --include=*.toml .` failed under zsh with `(eval):1: no matches found: --include=*.md`, because the glob wasn't quoted. Naming the folders instead worked.
+
+The content-based continuation detection was built, tested, and committed (`ea84c2c`), then removed at Markus's request.
+
+### What I learned
+
+- `session.compact`'s `precompute` trigger installs nothing; the compaction that uses its result comes as its own dispatch.
+- A `session.compact` hook can write files before calling `next(e)`, so the draft exists before the compaction drops anything.
+- Slash commands and their output are stored as user messages wrapped in `<command-name>`, `<command-args>`, and `<local-command-stdout>` tags.
+
+### What was tricky
+
+Deciding what the hook should judge and what the lead should. Detecting a continuation by its first line looked cheap, but it ties the hook to engine wording. The session ID in each header gives the lead enough to decide for itself.
+
+### What warrants review
+
+`renderTrace` (what it leaves out), the skip check after `next(e)`, and the numbering in `saveDraft` in `/hooks/modules/session-watch.ts`. Also the new paragraph in `/agents/lead.md`, and the drafts search in `/.codex/agents/lead.toml` and `/.antigravity/agents/lead.md`. `d1a17bd`'s author date (09:59 CET) is that of the original `d4e0bbd`, because each `git commit --amend --no-edit` kept it.
+
+### Future work
+
+None agreed.
+
+## Step 11: Test drafts live in this session
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** You're now a lead, and I'll try compacting. Don't commit the conversation
+**Interpretation:** Markus switched this session to `fabrik:lead` and was about to run `/compact`. Check that the hook writes the draft and sends the commit request, and leave the draft uncommitted.
+**Inferred intent:** See the pushed version work in a real, long lead session, not only a short scratch one.
+
+### What I did
+
+After `/reload-plugins` (which reported "`fabrik@maragu` re-read from its folder: `~/Developer/fabrik`") and the switch to `fabrik:lead`, Markus ran a manual `/compact`. The hook wrote `docs/conversations/drafts/2026-12-01-10b7a154-1.txt`: 875 lines, 62 KB, named by the day the session started. Its first line read "Conversation trace saved by fabrik before a manual compaction, 2026-12-02 09:30 UTC. Session 10b7a154-3cf1-4bdc-975a-1698090bdfb8." It began at the session's first prompt, "Can harness plugins create an interrupt?…", and ran up to "Don't commit the conversation" and my reply. `grep -c 'tool_use\|tool_result'` on it returned 0, and it held no tool inputs or results. The commit request and a weekly usage note (50%, Fable 57%) both arrived after the compaction. I left the draft alone as told, and Markus confirmed the status line showed.
+
+I reported two flaws. Markus left them alone: "I don't care about the details, as long as most of the conversation is present." Then he said "delete the draft", and I ran `rm docs/conversations/drafts/2026-12-01-10b7a154-1.txt && rmdir docs/conversations/drafts docs/conversations 2>/dev/null; git status --short`.
+
+### Why
+
+The scratch-copy test in step 10 covered a two-turn conversation. A full day's session, with slash commands, summaries, and long replies, is what the hook will actually see.
+
+### What worked
+
+The whole path ran in production: the reloaded module, the lead check, the exports check, the draft, the status line, and the post-compaction message.
+
+### What didn't work
+
+Two rendering flaws, deliberately left alone:
+
+- `/reload-plugins` rendered as a bare `❯ /reload-plugins` line without its `⎿` output. The transcript stores that command's output as a `system` row (subtype `local_command`), unlike `/compact`'s, which is a user row. `SessionMessage` has only `user` and `assistant` roles, so the hook never sees the output.
+- Blank lines inside assistant replies became two-space indented lines with trailing whitespace, because `block` replaces every `\n` with `\n  `, including the ones around an empty line.
+
+After deleting the draft, I told Markus that the command had also removed an empty, untracked `docs/conversations/`, so fabrik no longer saved drafts, which fit fabrik having no exports convention. That was wrong, as I found while writing this step. `docs/conversations/` is tracked and holds `2026-11-25-conversation-export-rule.txt` (committed in `2a1996d`; I had read it in step 10). The second `rmdir` failed on the non-empty folder, and `2>/dev/null` hid the error. Only `drafts/` is gone, so lead sessions in fabrik still save drafts.
+
+### What I learned
+
+- Switching a running session to `fabrik:lead` is enough for the hook: the transcript records an `agent-setting` row, and `$.session.info().agentType` follows it.
+- A draft of a long session is large (62 KB for about a day), even without tool output.
+
+### What was tricky
+
+The module can't see the status line, and neither can I, so only Markus could confirm it.
+
+### What warrants review
+
+Nothing in code changed in this step. `renderTrace`'s newline handling in `/hooks/modules/session-watch.ts` is where the blank-line flaw lives, if it ever matters.
+
+### Future work
+
+Fabrik keeps one export, so fabrik lead sessions will keep writing drafts to `/docs/conversations/drafts/` before each compaction. That follows the convention. If Markus doesn't want drafts in fabrik, the export would have to move.
