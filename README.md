@@ -62,7 +62,7 @@ ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 - **garden** - Autonomous project gardening: scans docs, code, and tests for maintenance issues, picks one (from a stale doc to pruning useless tests or simplifying code), fixes it in a worktree with self-review, and opens a PR
 - **git** - Guide for using git according to preferences (commit messages, issue references, pull requests)
 - **go** - Guide for developing Go apps and modules/libraries (code style, testing, dependency injection, package structure)
-- **improve-skill** - Review the current conversation for fabrik skills that could be improved and ship the improvements back as PRs (concrete fixes) or issues (fuzzy observations / redesigns)
+- **improve-skill** - Review the current conversation for fabrik skills, sub-agents, hooks, or injected guidance that could be improved, discuss the findings, and fix the accepted ones on a branch in a worktree of the local fabrik checkout
 - **marimo** - Guide for creating and working with marimo notebooks, the reactive Python notebook that stores as pure .py files
 - **memory** - Keep agent memory in a `## Memory` section at the bottom of the project's `AGENTS.md` instead of the harness's built-in memory: when and what to save, format, pruning, and opt-in setup
 - **modal** - Official Modal skill (vendored from `modal skills install`) for the Modal cloud platform: serverless compute, GPUs, batch jobs, and sandboxes, with the Modal docs bundled under `references/`
