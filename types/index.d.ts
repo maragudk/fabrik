@@ -9,12 +9,11 @@ declare module 'claude-code' {
   interface PluginState {
     fabrik: {
       resourceWarned: Shaped<ResourceWarned>
-      // `session-watch`: whether a `fabrik:lead` session was already nudged to
-      // export and compact.
-      leadContextNudged: boolean
       // `session-watch`: the multiple of 5 the lead last heard weekly usage at;
       // -1 before the first report.
       leadWeeklyStep: number
+      // `session-watch`: how many conversation drafts this session has saved.
+      leadDraftCount: number
     }
   }
 }

@@ -1,33 +1,34 @@
-// session-watch: tells a `fabrik:lead` session about its own session. It
-// nudges the lead, once per crossing, to suggest exporting (where the project
-// keeps exports) and compacting when its context window fills up, keeps a
-// status line with the context figure under the prompt until that clears, and reports
-// the account's weekly usage at every 5 percentage points. Claude Code only: a
-// hooks module, which Codex and Antigravity have no equivalent of. The lead
-// can't run /export or /compact itself, so the nudge asks it to suggest them
-// to the user at a natural stopping point. Nothing here interrupts a turn.
+// session-watch: tells a `fabrik:lead` session about its own session. Before
+// each compaction of the main conversation, in a project that keeps exported
+// conversations, it saves a trace of the conversation (the user's text, which
+// tools were used, and the model's text) to a draft, asks the lead to commit it
+// in the usual fashion, and keeps a status line under the prompt while drafts
+// wait. It also reports the account's weekly usage at every 5 percentage
+// points. Claude Code only: a hooks module, which Codex and Antigravity have no
+// equivalent of. Nothing here interrupts a turn.
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register, SessionUsage } from 'claude-code'
+import type { EngineInterface, Register, SessionMessage, SessionUsage } from 'claude-code'
 
 const AGENT = 'fabrik:lead'
-// Nudge at or above this; stay quiet until a compaction brings it below the
-// clear level.
-const NUDGE_PCT = 35
-const CLEAR_PCT = 20
-// Where the project keeps exported conversations, if it does.
+// Where the project keeps exported conversations, if it does, and where drafts
+// wait to be committed.
 const EXPORTS_DIR = 'docs/conversations'
+const DRAFTS_DIR = `${EXPORTS_DIR}/drafts`
 // Weekly usage is reported each time it reaches a new multiple of this.
 const WEEKLY_STEP_PCT = 5
 
-const nudged = atom({ plugin: 'fabrik', key: 'leadContextNudged' } as const, false)
 // The multiple of WEEKLY_STEP_PCT last reported; -1 before the first report.
 const weeklyStep = atom({ plugin: 'fabrik', key: 'leadWeeklyStep' } as const, -1)
+// How many drafts this session has saved, so numbering goes on after the lead
+// moves earlier drafts out of drafts/.
+const draftCount = atom({ plugin: 'fabrik', key: 'leadDraftCount' } as const, 0)
+
 
 export const register: Register = on => {
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
-    // Subagents have context windows of their own; only the main loop counts.
+    // Subagents have sessions of their own to worry about; only the main loop counts.
     if (e.agentId === undefined) {
       try {
         await check($)
@@ -37,52 +38,145 @@ export const register: Register = on => {
     }
     return result
   })
+
+  on('session.compact', async ($, e, next) => {
+    // A precompute installs nothing; the compaction that uses it comes as its
+    // own dispatch, and that is the one exported.
+    let draft: Draft | undefined
+    if (e.agentId === undefined && e.trigger !== 'precompute') {
+      try {
+        draft = await saveDraft($, e.trigger, e.messages)
+      } catch {
+        // No draft is no reason to stop the compaction.
+      }
+    }
+
+    const result = await next(e)
+
+    if (draft !== undefined && !('skip' in result && result.skip !== undefined)) {
+      const text =
+        `Before this compaction, the conversation was saved to ${DRAFTS_DIR}/${draft.name}. ` +
+        `Commit it in the usual fashion for exported conversations: move it out of drafts/ into ${EXPORTS_DIR}/ and commit it, ` +
+        `deciding whether it becomes a new file, replaces an earlier export of this conversation, or is appended to an earlier trace of this session ` +
+        `(each trace's first line names its session, here ${draft.sessionId}). Don't interrupt work in progress for this.`
+      await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+    }
+    return result
+  })
+}
+
+async function isLead($: EngineInterface): Promise<boolean> {
+  const { agentType } = await $.session.info()
+  return agentType === AGENT
 }
 
 async function check($: EngineInterface) {
-  const { agentType } = await $.session.info()
-  if (agentType !== AGENT) return
+  if (!(await isLead($))) return
 
-  const usage = await $.session.usage()
-  await checkContext($, usage)
-  await checkWeekly($, usage)
+  await showDrafts($)
+  await checkWeekly($, await $.session.usage())
 }
 
-async function checkContext($: EngineInterface, { context }: SessionUsage) {
-  const pct = context.percent
-  if (pct === undefined) return
-
-  const wasNudged = await read($, nudged)
-
-  // Below the clear level after a nudge (a compaction): the nudge and the
-  // status line both clear.
-  if (wasNudged && pct < CLEAR_PCT) {
-    await update($, nudged, () => false)
-    $.ui.status(undefined)
-    return
-  }
-  if (!wasNudged && pct < NUDGE_PCT) return
-
+// The drafts waiting in this project, of any session.
+async function listDrafts($: EngineInterface): Promise<string[]> {
   const cwd = await $.session.cwd()
-  const hasExports = await $.fs.exists(`${cwd}/${EXPORTS_DIR}`)
+  try {
+    const entries = await $.fs.list(`${cwd}/${DRAFTS_DIR}`)
+    return entries.filter(f => f.kind === 'file' && f.name.endsWith('.txt')).map(f => f.name)
+  } catch {
+    return []
+  }
+}
 
-  // From the nudge until it clears, a status line under the prompt keeps the
-  // current figure in front of the user.
-  $.ui.status(`Context ${pct}% full`)
+async function showDrafts($: EngineInterface) {
+  const count = (await listDrafts($)).length
+  $.ui.status(
+    count === 0
+      ? undefined
+      : `${count} conversation draft${count === 1 ? '' : 's'} to commit in ${DRAFTS_DIR}/`,
+  )
+}
 
-  if (wasNudged) return
-  await update($, nudged, () => true)
+type Draft = { name: string; sessionId: string }
 
-  const steps = hasExports
-    ? `export the conversation with /export first (this project keeps exports in ${EXPORTS_DIR}/, and compaction drops the earlier conversation), then compact it with /compact`
-    : `compact the conversation with /compact`
+// Writes the trace and answers what it wrote, or undefined where nothing is
+// written: not the lead, or a project that keeps no exports.
+async function saveDraft(
+  $: EngineInterface,
+  trigger: string,
+  messages: readonly SessionMessage[],
+): Promise<Draft | undefined> {
+  if (!(await isLead($))) return undefined
+  const cwd = await $.session.cwd()
+  if (!(await $.fs.exists(`${cwd}/${EXPORTS_DIR}`))) return undefined
 
-  const text =
-    `Context nudge (informational): this session's context window is ${pct}% full. ` +
-    `At the next natural stopping point, suggest to the user that they ${steps}. ` +
-    `Don't interrupt work in progress for this.`
+  const [id, usage, now, existing] = await Promise.all([
+    $.session.id(),
+    $.session.usage(),
+    $.clock.now(),
+    listDrafts($),
+  ])
+  // Named by the day the session started, the session, and which of its
+  // compactions this is, so a resumed session never overwrites its own.
+  const prefix = `${localDate(usage.startedAt)}-${id.slice(0, 8)}-`
+  const taken = existing
+    .filter(name => name.startsWith(prefix))
+    .map(name => Number(name.slice(prefix.length, -'.txt'.length)))
+    .filter(Number.isInteger)
+  const n = Math.max(await read($, draftCount), ...taken) + 1
+  await update($, draftCount, () => n)
+  const name = `${prefix}${n}.txt`
 
-  await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
+  const header = `Conversation trace saved by fabrik before a ${trigger} compaction, ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC. Session ${id}.`
+  await $.process.run(['mkdir', '-p', `${cwd}/${DRAFTS_DIR}`])
+  await $.fs.write(`${cwd}/${DRAFTS_DIR}/${name}`, `${header}\n\n${renderTrace(messages)}`)
+  await showDrafts($)
+  return { name, sessionId: id }
+}
+
+function localDate(ms: number): string {
+  const d = new Date(ms)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+// The user's text, which tools were used (names and counts only, never inputs
+// or results), and the model's text, in /export's marks. System reminders are
+// the harness talking, not the user, so they are left out.
+export function renderTrace(messages: readonly SessionMessage[]): string {
+  const blocks: string[] = []
+  let tools = new Map<string, number>()
+
+  const flushTools = () => {
+    if (tools.size === 0) return
+    const used = [...tools].map(([tool, n]) => (n === 1 ? tool : `${tool} ×${n}`)).join(', ')
+    blocks.push(`  (used ${used})`)
+    tools = new Map()
+  }
+  const block = (mark: string, text: string) => {
+    flushTools()
+    blocks.push(`${mark} ${text.replace(/\n/g, '\n  ')}`)
+  }
+
+  for (const m of messages) {
+    const text = m.text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim()
+    if (m.role === 'user') {
+      // A slash command and its output are stored as tags; /export shows them
+      // as the command line and its result, so the trace does too.
+      const command = /<command-name>([\s\S]*?)<\/command-name>[\s\S]*?<command-args>([\s\S]*?)<\/command-args>/.exec(text)
+      const output = /<local-command-stdout>([\s\S]*?)<\/local-command-stdout>/.exec(text)
+      if (command) block('❯', `${command[1]} ${command[2]}`.trim())
+      else if (output) blocks.push(`  ⎿ ${(output[1] ?? '').replace(/\x1b\[[0-9;]*m/g, '').trim()}`)
+      else if (/^<local-command-caveat>/.test(text)) continue
+      else if (text !== '') block('❯', text)
+      continue
+    }
+    if (text !== '') block('⏺', text)
+    for (const use of m.toolUses) tools.set(use.tool, (tools.get(use.tool) ?? 0) + 1)
+  }
+  flushTools()
+
+  return `${blocks.join('\n\n')}\n`
 }
 
 // The account's 7-day usage window, shared by every session on the account.
