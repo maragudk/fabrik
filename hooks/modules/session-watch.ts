@@ -1,18 +1,21 @@
-// session-watch: tells a `fabrik:lead` session about its own session. Before
-// each compaction of the main conversation, in a project that keeps exported
+// session-watch: saves traces of the conversation for the project to commit,
+// and tells a `fabrik:lead` session about its own session. Before each
+// compaction of a lead's main conversation, in a project that keeps exported
 // conversations, it saves a trace of the conversation (the user's text, which
 // tools were used, and the model's text) to a draft, asks the lead to commit it
 // in the usual fashion, and keeps a status line under the prompt while drafts
-// wait. It also reports the account's weekly usage at every 5 percentage
-// points. Claude Code only: a hooks module, which Codex and Antigravity have no
-// equivalent of. Nothing here interrupts a turn.
+// wait. In any session, `/export-trace` saves the same draft on request, making
+// `docs/conversations/` where the project has none. It also reports the
+// account's weekly usage to the lead at every 5 percentage points. Claude Code
+// only: a hooks module, which Codex and Antigravity have no equivalent of.
+// Nothing here interrupts a turn.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionMessage, SessionUsage } from 'claude-code'
 
 const AGENT = 'fabrik:lead'
 // Where the project keeps exported conversations, if it does, and where drafts
-// wait to be committed.
+// wait to be committed. Both are under the project root.
 const EXPORTS_DIR = 'docs/conversations'
 const DRAFTS_DIR = `${EXPORTS_DIR}/drafts`
 // Weekly usage is reported each time it reaches a new multiple of this.
@@ -20,12 +23,51 @@ const WEEKLY_STEP_PCT = 5
 
 // The multiple of WEEKLY_STEP_PCT last reported; -1 before the first report.
 const weeklyStep = atom({ plugin: 'fabrik', key: 'leadWeeklyStep' } as const, -1)
-// How many drafts this session has saved, so numbering goes on after the lead
-// moves earlier drafts out of drafts/.
+// How many drafts this session has saved, before compactions and on request
+// alike, so numbering goes on after earlier drafts are moved out of drafts/.
 const draftCount = atom({ plugin: 'fabrik', key: 'leadDraftCount' } as const, 0)
 
 
+// Registers `/export-trace`, for a session that is starting. The built-in
+// /export is taken.
+export async function registerCommands($: EngineInterface) {
+  try {
+    // Not `immediate`: it waits for the turn to end, so the transcript is settled.
+    await $.command.register({
+      name: 'export-trace',
+      description: `Save a trace of this conversation to ${DRAFTS_DIR}/ for committing`,
+    })
+  } catch {
+    // No command is no reason to stop the session starting.
+  }
+}
+
 export const register: Register = on => {
+  // The command's name is a literal in the matcher, so `claude plugin validate`
+  // sees this hook answer its own command rather than gate it.
+  on('command.run', { command: 'export-trace' }, async $ => {
+    try {
+      const draft = await saveDraft($, 'on request', await conversation($))
+      try {
+        // The status line stays the lead's, as it is for compaction drafts.
+        if (await isLead($)) await showDrafts($)
+      } catch {
+        // The draft is saved; the status line catches up after the next turn.
+      }
+      return {
+        text: `Saved a trace of this conversation to ${DRAFTS_DIR}/${draft.name}.`,
+        context: [`At the user's request, the conversation was saved to ${DRAFTS_DIR}/${draft.name}. ${commitText(draft)}`],
+        // The model reads the context, which names the file too.
+        isTextDisplayOnly: true,
+      }
+    } catch (err) {
+      return {
+        text: `Could not save a trace of this conversation: ${err instanceof Error ? err.message : String(err)}`,
+        exitCode: 1,
+      }
+    }
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     // Subagents have sessions of their own to worry about; only the main loop counts.
@@ -45,7 +87,7 @@ export const register: Register = on => {
     let draft: Draft | undefined
     if (e.agentId === undefined && e.trigger !== 'precompute') {
       try {
-        draft = await saveDraft($, e.trigger, e.messages)
+        draft = await saveCompactionDraft($, e.trigger, e.messages)
       } catch {
         // No draft is no reason to stop the compaction.
       }
@@ -56,13 +98,19 @@ export const register: Register = on => {
     if (draft !== undefined && !('skip' in result && result.skip !== undefined)) {
       const text =
         `Before this compaction, the conversation was saved to ${DRAFTS_DIR}/${draft.name}. ` +
-        `Commit it in the usual fashion for exported conversations: move it out of drafts/ into ${EXPORTS_DIR}/ and commit it, ` +
-        `deciding whether it becomes a new file, replaces an earlier export of this conversation, or is appended to an earlier trace of this session ` +
-        `(each trace's first line names its session, here ${draft.sessionId}). Don't interrupt work in progress for this.`
+        `${commitText(draft)} Don't interrupt work in progress for this.`
       await $.session.append({ message: { type: 'user', content: [{ type: 'text', text }] } })
     }
     return result
   })
+}
+
+// The main conversation since its last compaction, as a compaction would get
+// it. A read without the session's id stops at the newest 4096 rows, so that
+// is only the fallback.
+async function conversation($: EngineInterface): Promise<readonly SessionMessage[]> {
+  const rows = await $.session.messages({ id: await $.session.id() })
+  return 'deny' in rows ? $.session.messages() : rows
 }
 
 async function isLead($: EngineInterface): Promise<boolean> {
@@ -79,9 +127,9 @@ async function check($: EngineInterface) {
 
 // The drafts waiting in this project, of any session.
 async function listDrafts($: EngineInterface): Promise<string[]> {
-  const cwd = await $.session.cwd()
+  const root = await $.session.root()
   try {
-    const entries = await $.fs.list(`${cwd}/${DRAFTS_DIR}`)
+    const entries = await $.fs.list(`${root}/${DRAFTS_DIR}`)
     return entries.filter(f => f.kind === 'file' && f.name.endsWith('.txt')).map(f => f.name)
   } catch {
     return []
@@ -99,25 +147,47 @@ async function showDrafts($: EngineInterface) {
 
 type Draft = { name: string; sessionId: string }
 
-// Writes the trace and answers what it wrote, or undefined where nothing is
-// written: not the lead, or a project that keeps no exports.
-async function saveDraft(
+// What the model is asked to do with a saved draft.
+function commitText(draft: Draft): string {
+  return (
+    `Commit it in the usual fashion for exported conversations: move it out of drafts/ into ${EXPORTS_DIR}/ and commit it, ` +
+    `deciding whether it becomes a new file, replaces an earlier export of this conversation, or is appended to an earlier trace of this session ` +
+    `(each trace's first line names its session, here ${draft.sessionId}).`
+  )
+}
+
+// The draft before a compaction, or undefined where none is saved: not the
+// lead, or a project that keeps no exports.
+async function saveCompactionDraft(
   $: EngineInterface,
   trigger: string,
   messages: readonly SessionMessage[],
 ): Promise<Draft | undefined> {
   if (!(await isLead($))) return undefined
-  const cwd = await $.session.cwd()
-  if (!(await $.fs.exists(`${cwd}/${EXPORTS_DIR}`))) return undefined
+  const root = await $.session.root()
+  if (!(await $.fs.exists(`${root}/${EXPORTS_DIR}`))) return undefined
 
-  const [id, usage, now, existing] = await Promise.all([
+  const draft = await saveDraft($, `before a ${trigger} compaction`, messages)
+  await showDrafts($)
+  return draft
+}
+
+// Writes the trace to drafts/, which the write makes where it is missing, and
+// answers what it wrote. `when` says in the header why it was saved.
+async function saveDraft(
+  $: EngineInterface,
+  when: string,
+  messages: readonly SessionMessage[],
+): Promise<Draft> {
+  const [root, id, usage, now, existing] = await Promise.all([
+    $.session.root(),
     $.session.id(),
     $.session.usage(),
     $.clock.now(),
     listDrafts($),
   ])
   // Named by the day the session started, the session, and which of its
-  // compactions this is, so a resumed session never overwrites its own.
+  // drafts this is, so a resumed session never overwrites its own.
   const prefix = `${localDate(usage.startedAt)}-${id.slice(0, 8)}-`
   const taken = existing
     .filter(name => name.startsWith(prefix))
@@ -127,10 +197,8 @@ async function saveDraft(
   await update($, draftCount, () => n)
   const name = `${prefix}${n}.txt`
 
-  const header = `Conversation trace saved by fabrik before a ${trigger} compaction, ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC. Session ${id}.`
-  await $.process.run(['mkdir', '-p', `${cwd}/${DRAFTS_DIR}`])
-  await $.fs.write(`${cwd}/${DRAFTS_DIR}/${name}`, `${header}\n\n${renderTrace(messages)}`)
-  await showDrafts($)
+  const header = `Conversation trace saved by fabrik ${when}, ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')} UTC. Session ${id}.`
+  await $.fs.write(`${root}/${DRAFTS_DIR}/${name}`, `${header}\n\n${renderTrace(messages)}`)
   return { name, sessionId: id }
 }
 

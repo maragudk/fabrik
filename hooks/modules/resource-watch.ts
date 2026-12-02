@@ -6,7 +6,7 @@
 // interrupts a running turn.
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface } from 'claude-code'
 
 import type { ResourceWarned } from '../../types'
 
@@ -39,30 +39,25 @@ type Load = { one: number; five: number; cores: number }
 // One measurement: `warn` and `clear` say where it stands against its limit.
 type Finding = { id: string; warn: boolean; clear: boolean; note: string; isUrgent: boolean }
 
-export const register: Register = on => {
+// Watches the machine for a session started in `cwd`: checks now, then every
+// INTERVAL_MS.
+export function watchResources($: EngineInterface, cwd: string) {
   let isChecking = false
 
-  on('session.start', async ($, e, next) => {
-    const result = await next(e)
-    const cwd = e.cwd
-
-    const tick = async () => {
-      if (isChecking) return
-      isChecking = true
-      try {
-        await check($, cwd)
-      } catch {
-        // A failed check is skipped; the next tick tries again.
-      } finally {
-        isChecking = false
-      }
+  const tick = async () => {
+    if (isChecking) return
+    isChecking = true
+    try {
+      await check($, cwd)
+    } catch {
+      // A failed check is skipped; the next tick tries again.
+    } finally {
+      isChecking = false
     }
+  }
 
-    void tick()
-    $.clock.every(INTERVAL_MS, () => void tick())
-
-    return result
-  })
+  void tick()
+  $.clock.every(INTERVAL_MS, () => void tick())
 }
 
 async function check($: EngineInterface, cwd: string) {
