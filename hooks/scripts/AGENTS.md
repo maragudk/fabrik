@@ -30,7 +30,7 @@ Use Oxford comma, we're civilized people and AIs.
 
 Your harness runs on one of these machines, and the "Current machine" section further down says which one:
 
-- A Mac Mini in a residential home on Wifi, but on a good 1000/1000 Mbit fiber connection. The Wifi is a trusted network, so no extra security precautions are necessary. I never work from it directly; when you run there, I'm reaching you remotely from the MacBook Pro.
+- Two Mac Minis (Tailscale names `mini3` and `mini5`) in a residential home on Wifi, but on a good 1000/1000 Mbit fiber connection. The Wifi is a trusted network, so no extra security precautions are necessary. I never work from them directly; when you run there, I'm reaching you remotely from the MacBook Pro. `mini5` is the newer one and will probably replace `mini3`.
 - My MacBook Pro, which is the machine I always sit at. It's a laptop, so it isn't always on the home network.
 - A Raspberry Pi (Tailscale name `pi3`), on Linux.
 - Sometimes, a container on claude.ai (Claude Code on the web), on Linux. Not all of the tools and skills are available there.
