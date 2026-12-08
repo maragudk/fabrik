@@ -8,7 +8,7 @@ license: MIT
 
 This is a guide for generating and editing images using the nanobanana CLI tool.
 
-Nanobanana is a command-line interface for Nano Banana 2.1 (`gemini-nano-banana-2.1`), Google's Gemini image generation model. It is the only model the CLI supports, so there are no model flags.
+Nanobanana is a command-line interface for Nano Banana 3 (`gemini-nano-banana-3`), Google's Gemini image generation model. It is the only model the CLI supports, so there are no model flags.
 
 ## Installation
 
@@ -20,7 +20,7 @@ go install maragu.dev/nanobanana@latest
 
 ## Prerequisites
 
-The `GOOGLE_API_KEY` environment variable must be set, or a `.env` file with the key must be present in the working directory.
+The `GOOGLE_API_KEY` environment variable must be set, or a `.env` file with the key must be present in the working directory. Nano Banana 3 has no free tier, so the key must belong to a paid Gemini API project.
 
 ## Usage
 
@@ -34,7 +34,7 @@ Flags must come before the output path, and the prompt must be a single quoted a
 
 - `-i <path>` -- Input image. Repeat for up to 14 images. Inputs can be PNG, JPEG, WebP, HEIC, or HEIF.
 - `-aspect <ratio>` -- Aspect ratio: `1:1`, `1:4`, `1:8`, `2:3`, `3:2`, `3:4`, `4:1`, `4:3`, `4:5`, `5:4`, `8:1`, `9:16`, `16:9`, `21:9`. If not set, the model decides.
-- `-size <size>` -- Image size: `1K`, `2K`, or `4K` (in any case). If not set, the model decides (currently 1K).
+- `-size <size>` -- Image size: `1K`, `2K`, `4K`, or `8K` (in any case). If not set, the model decides (currently 1K). Bigger sizes cost more, and 8K takes about 30 seconds and gives a PNG of about 70 MB, so use it only when the user asks for it.
 
 ## Output format
 
