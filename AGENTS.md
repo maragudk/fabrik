@@ -10,7 +10,7 @@ This is built for Markus's own use -- others are free to use and copy it, but de
 - `.antigravity/agents/` -- Antigravity sub-agent definitions (semantic ports of `agents/`)
 - `.claude-plugin/` -- marketplace.json + plugin.json
 - `.codex/agents/` -- Codex sub-agent definitions (semantic ports of `agents/`)
-- `skills/` -- all skills (copied from maragudk/skills)
+- `skills/` -- all skills (some originally copied from maragudk/skills; new ones are written here)
 - `agents/` -- Claude Code sub-agent definitions (builder, lead, writer)
 - `hooks.json` -- Antigravity lifecycle hooks pointing at `hooks/scripts/session-start.sh`
 - `hooks/` -- `hooks.json` (Claude Code and Codex) + scripts (session start welcome message, AGENTS.md injection, git hook installation)
