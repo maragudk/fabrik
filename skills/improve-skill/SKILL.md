@@ -64,9 +64,9 @@ By default, batch: one branch covers every fix from an invocation, even when it 
 
 ## Step 4: Find the fabrik checkout
 
-Fixes land in the local fabrik checkout that this session loaded the plugin from. This skill's base directory, which the harness gives you when it loads the skill, is `<checkout>/skills/improve-skill`, so the checkout is two levels up. Use that path rather than a hardcoded one; the skill assumes such a checkout exists.
+Fixes land in the local fabrik checkout, which is at `~/Developer/fabrik` on every machine. Don't derive the path from this skill's base directory: the harness can load the skill from a per-commit copy in its plugin cache, which is not a git repository.
 
-Other sessions work in that checkout, and every running session loads fabrik from it, so all changes happen in a worktree, never in the checkout itself.
+Other sessions work in that checkout, and running sessions can load fabrik from it, so all changes happen in a worktree, never in the checkout itself.
 
 ## Step 5: Fix findings on a branch
 
