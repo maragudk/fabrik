@@ -32,9 +32,9 @@ Fabrik doesn't use GitHub issues, so don't ask about issues to reference in comm
 
 ## Adding a new skill, sub-agent, or hook
 
-Sub-agent definitions exist in three platform-specific formats: Claude Code uses `agents/<name>.md`, Codex uses `.codex/agents/<name>.toml`, and Antigravity uses `.antigravity/agents/<name>.md`. Every logical sub-agent MUST exist in all three directories. When adding, removing, or changing an agent, update all three semantic versions in the same commit. Keep their names, descriptions, responsibilities, and scope boundaries aligned, while translating platform-specific metadata and terminology rather than copying it literally.
+Sub-agent definitions exist in three platform-specific formats: Claude Code uses `agents/<name>.md`, Codex uses `.codex/agents/<name>.toml`, and Antigravity uses `.antigravity/agents/<name>.md`. Every logical sub-agent exists in all three directories, so the platforms stay in step. When adding, removing, or changing an agent, update all three semantic versions in the same commit. Keep their names, descriptions, responsibilities, and scope boundaries aligned, while translating platform-specific metadata and terminology rather than copying it literally.
 
-When adding a new skill or sub-agent, you MUST also add a one-line entry to `README.md` in the same commit -- skills go under "Available Skills", sub-agents under "Available Sub-agents". Both lists are alphabetical and use the format `- **name** - one-line description`. Each logical sub-agent gets one README entry, not one per platform format. Anything not listed in the README is invisible to anyone browsing the repo.
+When adding a new skill or sub-agent, also add a one-line entry to `README.md` in the same commit -- skills go under "Available Skills", sub-agents under "Available Sub-agents". Both lists are alphabetical and use the format `- **name** - one-line description`. Each logical sub-agent gets one README entry, not one per platform format. Anything not listed in the README is invisible to anyone browsing the repo.
 
 Lifecycle hooks live in both `hooks/hooks.json` (Claude Code and Codex) and `hooks.json` at the repo root (Antigravity); keep hook additions or changes in sync across both. Hooks modules (`hooks/modules/`) are the exception: they're Claude Code only, with no Codex or Antigravity equivalent.
 
