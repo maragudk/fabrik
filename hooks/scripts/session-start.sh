@@ -5,6 +5,34 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MODE="default"
 if [ "${1:-}" = "--antigravity" ] || { [ -n "${PLUGIN_ROOT:-}" ] && [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; }; then
   MODE="antigravity"
+elif [ "${1:-}" = "--codex" ]; then
+  # Codex sets CLAUDE_PLUGIN_ROOT too, so only the flag tells it apart.
+  MODE="codex"
+fi
+
+# Claude Code keeps fabrik up to date itself. Codex refreshes Git marketplaces
+# only when its background server starts, which can be days apart, and
+# Antigravity never updates a plugin installed from a Git URL. So start an
+# update in the background, silently, for the next session to pick up.
+update() {
+  case "$MODE" in
+    codex)
+      # Touches only Codex's own copy of a Git marketplace.
+      codex plugin marketplace upgrade maragu
+      ;;
+    antigravity)
+      # Pull only into the shallow clone `agy plugin install <url>` makes.
+      # Neither a development checkout nor agy's copy of one (whose .git still
+      # points at the checkout) is shallow.
+      local root
+      root=$(cd "$SCRIPT_DIR/../.." && pwd) || return
+      [ "$(git -C "$root" rev-parse --is-shallow-repository)" = "true" ] || return
+      GIT_TERMINAL_PROMPT=0 git -C "$root" pull --ff-only --quiet
+      ;;
+  esac
+}
+if [ "$MODE" != "default" ]; then
+  update < /dev/null > /dev/null 2>&1 &
 fi
 
 # By default, the working directory is the project root. Under --antigravity

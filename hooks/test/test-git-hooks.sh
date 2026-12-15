@@ -726,6 +726,111 @@ check "agy session start, foreign path: warns on first line" jq -e '.injectSteps
 check "agy session start, foreign path: warns in context" grep -qF "Secret scanning is not active" <(agy_context)
 git config --global --unset core.hooksPath
 
+# --- session-start.sh self-update --------------------------------------------
+
+# Stubs on PATH: codex only records its arguments, and git records each pull
+# before running the real git, after an optional delay.
+mkdir -p "$T/stubs"
+cat > "$T/stubs/codex" << EOF
+#!/bin/bash
+sleep "\${STUB_DELAY:-0}"
+echo "\$*" >> "$T/codex-calls"
+EOF
+cat > "$T/stubs/git" << EOF
+#!/bin/bash
+case " \$* " in
+  *" pull "*) sleep "\${STUB_DELAY:-0}"; echo "\$*" >> "$T/pulls" ;;
+esac
+exec $(command -v git) "\$@"
+EOF
+chmod +x "$T/stubs/codex" "$T/stubs/git"
+STUBBED_PATH="$T/stubs:$PATH"
+
+# eventually <command...>: wait up to 5 seconds for the command to succeed,
+# since the update runs in the background.
+eventually() {
+  local i=0
+  while [ $i -lt 50 ]; do
+    "$@" 2> /dev/null && return 0
+    sleep 0.1
+    i=$((i + 1))
+  done
+  return 1
+}
+
+# An upstream repository holding the plugin, and the ways it can be installed.
+mkdir -p "$T/upstream"
+cp -R "$ROOT/hooks" "$T/upstream/hooks"
+git -C "$T/upstream" init -q
+git -C "$T/upstream" add .
+git -C "$T/upstream" -c core.hooksPath=/dev/null commit -q -m "First"
+# What `agy plugin install <url>` makes.
+git clone -q --depth 1 "file://$T/upstream" "$T/agy-plugin"
+# A development checkout, and agy's copy of a worktree of one, whose .git file
+# still points at the checkout.
+git clone -q "file://$T/upstream" "$T/dev"
+git -C "$T/dev" worktree add -q -b feature "$T/dev-wt"
+cp -R "$T/dev-wt" "$T/agy-copy"
+echo "news" > "$T/upstream/NEWS"
+git -C "$T/upstream" add NEWS
+git -C "$T/upstream" -c core.hooksPath=/dev/null commit -q -m "Second"
+UPSTREAM_HEAD=$(git -C "$T/upstream" rev-parse HEAD)
+at_upstream() { [ "$(git -C "$1" rev-parse "${2:-HEAD}")" = "$UPSTREAM_HEAD" ]; }
+not() { ! "$@"; }
+
+plugin_session_start() { # plugin dir, then arguments to session-start.sh
+  local dir=$1
+  shift
+  (cd "$T/project" && jq -n --arg cwd "$T/project" '{cwd: $cwd}' \
+    | PATH="$STUBBED_PATH" bash "$dir/hooks/scripts/session-start.sh" "$@" > "$T/out" 2> "$T/err")
+}
+
+plugin_session_start "$T/agy-plugin" --antigravity
+check "agy self-update: valid JSON" agy_valid_json
+check "agy self-update: pulls" eventually grep -qF "$T/agy-plugin pull" "$T/pulls"
+check "agy self-update: fast-forwards to upstream" eventually at_upstream "$T/agy-plugin"
+check "agy self-update: silent" [ ! -s "$T/err" ]
+
+(cd "$T/project" && jq -n --arg cwd "$T/project" '{cwd: $cwd}' \
+  | PATH="$STUBBED_PATH" PLUGIN_ROOT="$T/agy-plugin" bash "$T/agy-plugin/hooks/scripts/session-start.sh" > "$T/out" 2> "$T/err")
+check "agy self-update, PLUGIN_ROOT: valid JSON" agy_valid_json
+check "agy self-update, PLUGIN_ROOT: pulls" eventually grep -qF "$T/agy-plugin pull" "$T/pulls"
+rm -f "$T/pulls"
+
+plugin_session_start "$T/dev" --antigravity
+plugin_session_start "$T/agy-copy" --antigravity
+plugin_session_start "$T/agy-plugin" --codex
+plugin_session_start "$T/agy-plugin"
+(cd "$T/project" && CLAUDE_PLUGIN_ROOT="$T/agy-plugin" PATH="$STUBBED_PATH" bash "$T/agy-plugin/hooks/scripts/session-start.sh" < /dev/null > "$T/out" 2> "$T/err")
+check "codex self-update: upgrades the marketplace" eventually grep -qxF "plugin marketplace upgrade maragu" "$T/codex-calls"
+sleep 1
+check "agy self-update: never pulls into a development checkout or a copy of one" [ ! -e "$T/pulls" ]
+check "self-update: codex runs only under --codex" [ "$(cat "$T/codex-calls" 2> /dev/null | wc -l)" -eq 1 ]
+check "self-update: development checkout untouched" not at_upstream "$T/dev"
+check "self-update: worktree branch of the development checkout untouched" not at_upstream "$T/dev" feature
+
+plugin_session_start "$T/agy-plugin" --codex
+check "codex session start: valid JSON" valid_json
+check "codex session start: plain welcome" [ "$(system_message)" = "Welcome to fabrik." ]
+
+# Offline: the upstream is gone.
+git clone -q --depth 1 "file://$T/upstream" "$T/agy-offline"
+git -C "$T/agy-offline" remote set-url origin "file://$T/gone"
+plugin_session_start "$T/agy-offline" --antigravity
+check "agy self-update, offline: tries" eventually grep -qF "$T/agy-offline pull" "$T/pulls"
+sleep 0.5
+check "agy self-update, offline: valid JSON" agy_valid_json
+check "agy self-update, offline: silent" [ ! -s "$T/err" ]
+
+# A slow update doesn't delay the session start, which has handed back its
+# output (the end of the pipe) when the command substitution returns.
+start=$SECONDS
+out=$(cd "$T/project" && jq -n '{}' | STUB_DELAY=3 PATH="$STUBBED_PATH" bash "$T/agy-plugin/hooks/scripts/session-start.sh" --antigravity 2> /dev/null)
+check "agy self-update, slow: doesn't delay session start" [ $((SECONDS - start)) -lt 3 ]
+start=$SECONDS
+out=$(cd "$T/project" && STUB_DELAY=3 PATH="$STUBBED_PATH" bash "$T/agy-plugin/hooks/scripts/session-start.sh" --codex < /dev/null 2> /dev/null)
+check "codex self-update, slow: doesn't delay session start" [ $((SECONDS - start)) -lt 3 ]
+
 check "tests left the source hooks directory untouched" [ "$(ls -l "$HOOKS")" = "$HOOKS_BEFORE" ]
 
 echo "$PASSED passed, $FAILED failed"
