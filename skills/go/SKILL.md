@@ -218,7 +218,6 @@ You can access the database by using `psql` or `sqlite3` in the shell.
 
 You can generally look up documentation for a Go module using `go doc` with the module name. For example, `go doc net/http` for something in the standard library, or `go doc maragu.dev/gai` for a third-party module. You can also look up more specific documentation for an identifier with something like `go doc maragu.dev/gai.ChatCompleter`, for the `ChatCompleter` interface.
 
-## Checking apps in a browser
+## Application logs
 
-You can assume the app is running and available in a browser using the Chrome Dev Tools MCP tool. It auto-reloads on code changes so you don't have to.
 Log output from the running application is in `app.log` in the project root.
