@@ -1,0 +1,139 @@
+# Diary: builders and writers in Rex tabs
+
+Until now a lead delegated to builders and writers as sub-agents of its own harness. That ties a builder to the lead's model family, and a sub-agent that stops on a question is awkward to continue. Markus wanted builders and writers to run as full coding agents in tabs of the lead's Rex session instead, so a lead can hand a task to Claude Code, codex, or agy, whichever suits it. This diary covers finding out how to do that, trying it, and the change it led to: the `rex-delegate` skill, new delegation paragraphs in the three lead definitions, and builder and writer definitions that report to a file.
+
+## Step 1: Find out how to drive coding agents through Rex, and try it
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** When the lead uses builder or writer subagents (for both claude code, codex, and agy), those should use rex tabs in the same session instead of delegating through a (proxy) subagent. 1. Figure out the best way to do that in rex, including how to best start the session, use git worktrees so they're able to commit etc., how to best interact with it (rex has various ways, both reading the terminal screen and a stream of events I think), etc. Basically, how we best take the existing flow, but adapt it to using rex underneath. 2. Try that out with you as the driver in the lead role, with a claude code builder, an agy builder, and a codex builder. Use cheap test models where possible. 3. Report back to me what changes we need to make in this repo for that to work well. The aim is to be able to use builders from different coding agent models more reliably, so we can delegate to them for different tasks. That may also include the second-opinion skill running in rex instead, and maybe also the code-review skill. Any questions before you start?
+
+**Interpretation:** Research first, then a real trial with me as lead and one builder from each family, then a list of changes. No changes to fabrik yet.
+
+**Inferred intent:** Make cross-family delegation dependable enough to use daily, with Rex as the common layer under all three CLIs.
+
+### What I did
+
+I read Rex's own guide (`rex skill show`) and tried its ways of watching a program: the screen (`rex capture`), the event stream (`rex events`), and the program status that each CLI reports to Rex through OSC 7501 (`rex block call -b <block> program_status`). Then I ran three rounds in a throwaway Go repository at `~/Developer/fabrik-rex-trial`, with rex 1.0.1, Claude Code 2.1, codex 0.177.4, and agy 1.5.31:
+
+1. Me as lead, with a Claude Code, a codex, and an agy builder in parallel, each in a worktree of its own and each with one small function to write. The codex builder's brief had a planted open question.
+2. A codex lead with a Claude builder, and an agy lead with a codex builder, both following a written recipe, to see whether the flow survives a lead that isn't me.
+3. The same two leads again, with an agy builder and a codex builder, after fixing what round 2 broke.
+
+I wrote a small polling script for the wait, which became `/skills/rex-delegate/scripts/rex-agent-wait`. On the side I had a sub-agent research how codex and agy update an installed plugin, and corrected `/skills/second-opinion/SKILL.md`, which called `codex exec review` read-only (commit `50da8d1`).
+
+### Why
+
+The three CLIs differ in how they start, what they trust, and how they sandbox, and none of that is visible from documentation alone. The second and third rounds mattered because a flow that only works when I drive it is no use to a lead on another model.
+
+### What worked
+
+- Program status is the right signal for waiting. All three CLIs report `working`, `done` at the end of a turn, and `blocked` with a kind (`permission`, `question`) when a prompt is up. Polling it is simpler and more reliable than following the event stream or reading the screen.
+- A report file with `STATUS: done` or `STATUS: question` on its first line tells a finished turn from a waiting one, which Rex can't.
+- A builder that asks a question stays alive in its tab. The lead answers with `rex send` and Enter, and the builder carries on with its context. In round 1 the codex builder asked after 22 seconds and finished 49 seconds after the answer.
+- Starting each CLI with its role: `claude --agent fabrik:builder`, `codex -p builder` (a profile linked to `/.codex/agents/builder.toml`), and `agy --agent builder`.
+- Each CLI's own auto mode: `--permission-mode auto` for Claude Code, `--approve-for-me` for codex, and agy's default.
+- All three rounds ended with the builders' branches merged and `go test ./...` passing. Round 3 needed no recovery by the lead.
+
+### What didn't work
+
+- `rex send --submit` is in Rex's guide but not in 1.0.1: `unknown flag: --submit`. `rex send` followed by `rex send-key enter` works.
+- An Enter sent straight after `rex send` was swallowed by codex as part of the paste, and the answer sat unsent for about two minutes. A one-second pause before the Enter fixed it.
+- agy raised a trust dialog for each new worktree, and the turn after accepting it ran in agy's scratch directory with no workspace and no status. Fix: `--settings '{"trustedWorkspaces":["<worktree>"]}'`.
+- agy in a worktree: `fatal: not a git repository: (null)`, because its sandbox hides the main checkout's `.git`. Fix: `--add-dir <main checkout>/.git`.
+- codex in a worktree fails its first commit on `.git/worktrees/<name>/index.lock: Operation not permitted`, since a worktree's index lives in the main checkout, outside the sandbox. `--add-dir` on `.git` didn't help. It usually retried with approval, but once it reported the failure and stopped, and the agy lead committed for it. Telling it up front to run `git add` and `git commit` with escalated permissions worked three times out of three.
+- `claude --add-dir <dir> "<prompt>"` took the prompt as a second directory, and raised a trust dialog that reports no status at all. Claude Code in auto mode reads and writes the handoff directory without the flag, so the flag is simply left out.
+- Rex's session-start hook tells every agent to name the session after its task, so builders renamed the lead's session. An instruction in the brief came too late; one in the launch prompt worked.
+- The wait script printed `gone` and exited 0 inside agy's sandbox, where Rex's socket is blocked. It now checks `rex whoami` first and exits 2.
+- A sandboxed `git worktree add` by the agy lead created the branch and then failed on the directory, so the retry failed on `a branch named ... already exists`.
+- `fabrik:builder` refused to ask a question through its question tool, because its definition said it was a background sub-agent that can't ask.
+
+### What I learned
+
+- A top-level `claude --agent` session takes the model from the agent definition but not the effort: `fabrik:builder` came up on Opus at `medium`, not the definition's `high`. `--effort` has to be passed.
+- From an isolated Claude Code worktree, the Write tool and `git -C` into a sibling worktree are refused, but `git worktree add` to a sibling path, shell redirection, and Read work. So a lead can create and remove builder worktrees but should integrate through branches.
+- Claude Code and codex don't ask for trust in a worktree under a trusted project. agy trusts exact paths.
+- codex updates a Git marketplace only when its background server starts, and agy never updates a plugin installed from a Git URL. Step 3 deals with that.
+- `codex exec review` runs in the workspace-write sandbox. Forcing it read-only with `-c sandbox_mode="read-only"` makes git fail, and the review comes back without having read the diff.
+
+### What was tricky
+
+Telling "finished" from "idle before the first turn". agy reports `idle` at startup, so the wait script counts `idle` as finished only once it has seen `working`, and gives up after 90 seconds of idle. A dialog that reports nothing is a third case, `silent`, after 30 seconds without any status.
+
+The screen misleads. Claude Code and codex draw on an alternate screen without scrollback, and a capture can show a greyed-out prompt suggestion that reads like typed input. The screen is for unblocking a stuck tab, not for results.
+
+### What warrants review
+
+Nothing in the repository from this step except the `second-opinion` sentence, which is already pushed. The trial repository and its tabs are gone. The machine setup the trial needed stays: fabrik installed in codex and agy, `~/.codex/agents`, `~/.codex/builder.config.toml`, `~/.codex/writer.config.toml`, and `~/.gemini/config/agents` linked to the main checkout, and Rex's hook installed for codex.
+
+### Future work
+
+Not tried: a writer in a tab, a builder's cross-model self-review from inside a tab, long tasks, and an agy lead with a Claude or agy builder. Markus decided against more trials; the first real feature will exercise them.
+
+## Step 2: Write the skill and move the definitions to Rex tabs
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Yes, but take care not to overspecify stuff. Both the harnesses and rex itself can change behavior any time, it's better to rely on the models figuring stuff out.
+
+**Interpretation:** Build what the walk-through of the trial report settled, and keep the new texts to the goal and the traps actually hit, with their reasons. The other decisions came one at a time in that walk-through: worktrees under `.claude/worktrees/`, model and effort from the agent definitions, the skill-creator skill for the new skill, Rex as a requirement with no sub-agent fallback, builders that still spawn writer sub-agents, tabs never focused, and `second-opinion` and `code-review` left alone.
+
+**Inferred intent:** A flow that keeps working when a CLI or Rex changes a flag, because the lead understands why each step is there and can look up the rest.
+
+### What I did
+
+I wrote `/skills/rex-delegate/SKILL.md` with the skill-creator skill and bundled the wait script as `/skills/rex-delegate/scripts/rex-agent-wait`. The skill gives the flow in six steps (worktree, brief, tab, wait, report, finish), one launch line per CLI with the reason for each flag, and a short section for a lead that is itself sandboxed.
+
+In `/agents/lead.md`, `/.codex/agents/lead.toml`, and `/.antigravity/agents/lead.md`, the paragraphs about spawning, parallel worktrees, models, questions, fresh builders, and cleanup now describe tabs. A lead outside Rex says so and stops. Research, exploration, and chores still go to ordinary sub-agents.
+
+In the builder and writer definitions on all three platforms, the "background sub-agent" wording is gone, along with `background: true` on the Claude Code builder and the `git reset --hard <lead-branch>` paragraph, since the lead now makes the worktree from its own branch. They write a report to the file the brief names, with `STATUS: done` or `STATUS: question` alone on the first line, and leave the Rex session's name alone. The writer definitions cover three callers: a lead in a tab, a builder that spawns it as a sub-agent, and the user.
+
+`/README.md` got the skill entry, the two codex profile links, and a line that a lead needs a Rex terminal. `/AGENTS.md` got a memory entry for the preference against overspecifying.
+
+To check the final texts, I ran a Sonnet lead (`claude --plugin-dir <this worktree> --agent fabrik:lead --model sonnet --effort medium`) in a fresh throwaway repository, and asked it for two functions from two parallel builders, a Claude Code one on Haiku and a codex one on `gpt-6-luna`, with an open question planted for the codex builder.
+
+### Why
+
+The skill holds what is specific to Rex and the three CLIs, so the lead definitions only say that delegation goes through tabs and what that changes for the lead. That keeps the volatile details in one file.
+
+### What worked
+
+The Sonnet lead got through the whole flow in about two and a half minutes without help: two worktrees, two briefs, both tabs, a codex trust dialog that the wait reported as `blocked permission` and the lead answered after reading the screen, the builder's `STATUS: question`, the answer in the tab, both merges, `go test ./...` passing, and tabs, worktrees, and branches removed. Both builders committed their own work. The session's name stayed as it was.
+
+`claude --plugin-dir <worktree>` loads the worktree's copy of fabrik over the installed one, skills and agent definitions included, which made it possible to test before merging.
+
+### What didn't work
+
+codex wrote the trust it was granted into the profile file. The trial used a temporary profile link, `~/.codex/builder-trial.config.toml`, pointing at this worktree's `/.codex/agents/builder.toml`, and after the run that file ended with:
+
+```
+[projects."/Users/maragubot/Developer/fabrik-rex-trial"]
+trust_level = "trusted"
+```
+
+I removed it. With the real links, the same would land in the main checkout's `builder.toml`. It needs a trust dialog to happen, which a worktree under an already trusted project doesn't raise. The README's install steps now mention it.
+
+### What I learned
+
+The lead's notes asked for more detail in the skill: the codex trust dialog, `GOCACHE` under codex's sandbox, the lead's branch name. I added only one of its points, that the wait returns for the first agent and has to be run again for the others. The rest the lead had worked out by itself from the general advice to read a blocked tab's screen, which is the behaviour the skill is meant to rely on.
+
+### What was tricky
+
+Where the sentence about codex and git belongs. I had put it in the codex builder definition as well as in the skill's launch line, but the trial lead copied the launch line, so only that placement has been tested. I took it out of the definition again.
+
+The writer has to read correctly for three callers at once. Naming a report file in the brief is what marks the tab case; without one, the final message is the report, as before.
+
+### What warrants review
+
+- `/skills/rex-delegate/SKILL.md`: whether it is short enough, and whether any launch flag is stated as a rule rather than an example.
+- The delegation paragraph in each lead definition, including the default family ("Use Claude Code unless the user asks for another family or the task calls for one", and the equivalents for codex and agy).
+- `/agents/writer.md` and its two ports, for the three-caller wording.
+- The check above covered a Claude lead with Claude and codex builders. The codex and agy lead definitions and the agy builder and writer definitions are untested in their new form; `agy --agent` and `codex -p` read the main checkout's copies, so they can only be tried after the merge.
+
+### Future work
+
+The skill has no stored eval cases. A run needs a Rex terminal and live CLIs, which `claude plugin eval` doesn't provide, so the check stays a manual trial for now.

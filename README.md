@@ -27,7 +27,11 @@ Run these commands from a local clone:
 codex plugin marketplace add maragudk/fabrik
 codex plugin add fabrik@maragu
 ln -s "$(pwd)/.codex/agents" ~/.codex/agents
+ln -s "$(pwd)/.codex/agents/builder.toml" ~/.codex/builder.config.toml
+ln -s "$(pwd)/.codex/agents/writer.toml" ~/.codex/writer.config.toml
 ```
+
+The last two links make the builder and the writer available as profiles (`codex -p builder`), which is how a lead starts them in Rex tabs. Codex saves settings changed in such a session to the profile file, so a trust dialog accepted there adds a `[projects]` entry to the linked definition; remove it rather than commit it.
 
 Start a new session, then use `/hooks` to review and trust the SessionStart hook.
 
@@ -69,6 +73,7 @@ ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 - **nanobanana** - Guide for generating and editing images using generative AI with the nanobanana CLI
 - **observability** - Guide for instrumenting and operating observable systems (wide structured events, OpenTelemetry, the core analysis loop, SLOs, sampling, and observability for AI/LLMs)
 - **one-at-a-time** - Output-pacing discipline that presents one unit at a time instead of dumping a list or wall of text
+- **rex-delegate** - Delegate work to a builder or writer that runs as a full coding agent (Claude Code, codex, or agy) in its own Rex tab: worktree, brief, launch, wait, questions, and cleanup
 - **second-opinion** - Get a second opinion from another AI model (OpenAI via the [codex CLI](https://github.com/openai/codex), or Google Gemini via the agy CLI) on designs, bugs, and code
 - **spec** - Keep a project's spec (`docs/spec.md`) to what the user and agent have explicitly agreed: propose exact wording, and write it verbatim only after a yes, whether the agent or a sub-agent it briefs does the writing
 - **sql** - Guide for working with SQL queries, in particular for SQLite (queries, schemas, migrations)
@@ -79,6 +84,8 @@ ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 ## Available Sub-agents
 
 Sub-agents have Claude Code definitions in `agents/`, semantic Codex ports in `.codex/agents/`, and semantic Antigravity ports in `.antigravity/agents/`.
+
+A lead starts its builders and writers as full agents in tabs of its Rex session, from any of the three harnesses, rather than as sub-agents of its own, so the lead needs a Rex terminal.
 
 - **builder** - Builder that takes requirements and ships code in the lead's worktree, or its own when running in parallel
 - **lead** - Lead that refines ideas into concrete requirements, challenges assumptions, and manages scope

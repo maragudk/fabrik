@@ -43,3 +43,7 @@ Lifecycle hooks live in both `hooks/hooks.json` (Claude Code and Codex) and `hoo
 ## Memory
 
 Agent memory for this project. Use the `memory` skill before adding, changing, or removing entries.
+
+### Don't overspecify skills and agent definitions
+
+On 2026-12-15, about the `rex-delegate` skill, Markus said: "take care not to overspecify stuff. Both the harnesses and rex itself can change behavior any time, it's better to rely on the models figuring stuff out." My reading of how far it reaches: when writing for fabrik about a tool that changes often, state the goal and the few traps that were actually hit, each with its reason, give commands as examples that worked rather than as rules, and point at the tool's own help instead of repeating it.

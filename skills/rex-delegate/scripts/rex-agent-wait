@@ -1,0 +1,75 @@
+#!/bin/sh
+# Wait until a coding agent running in a Rex tab needs attention.
+#
+# Usage: rex-agent-wait [-t SECONDS] BLOCK...
+#
+# Polls each block's program status, which Claude Code, codex, and agy report
+# to Rex, and prints one line as soon as any of them needs you:
+#
+#   <block> done               the agent ended its turn: read its report
+#   <block> idle               the same, for an agent that reports idle at turn end
+#   <block> error              the agent reported a failure
+#   <block> blocked KIND MSG   it is stuck on a prompt (permission, question, auth)
+#   <block> silent ...         it reports no status at all, which is what a startup
+#                              dialog looks like: read its screen
+#   <block> exited ...         the agent's process ended
+#   <block> gone               the tab was closed
+#   timeout                    nothing happened within SECONDS (default 3600); exit 1
+#
+# Exits 2 when the Rex server can't be reached, which is what a sandbox that
+# blocks Rex's socket looks like. Without this check, every block would read
+# as gone.
+#
+# After you send an agent a message, give it a few seconds to start working
+# before you wait again, or the wait returns at once on the finished turn
+# that is still on record.
+
+timeout=3600
+[ "$1" = "-t" ] && { timeout=$2; shift 2; }
+
+rex whoami --json >/dev/null 2>&1 || {
+  echo "cannot reach the Rex server (inside a sandbox? run this outside it)" >&2
+  exit 2
+}
+
+start=$(date +%s)
+elapsed() { echo $(( $(date +%s) - start )); }
+seen_working=""
+
+while :; do
+  for b in "$@"; do
+    proc=$(rex block call -b "$b" process 2>/dev/null) || { echo "$b gone"; exit 0; }
+    if [ "$(printf '%s' "$proc" | jq -r '.last_exit != null')" = true ]; then
+      echo "$b exited $(printf '%s' "$proc" | jq -c '.last_exit')"
+      exit 0
+    fi
+
+    records=$(rex block call -b "$b" program_status 2>/dev/null | jq -c '.records // []')
+
+    # A blocked record can sit beside the root record, as codex's trust prompt does.
+    blocked=$(printf '%s' "$records" | jq -r '[.[] | select(.state == "blocked")][0] | select(.) | "\(.kind // "-") \(.msg // "")"')
+    [ -n "$blocked" ] && { echo "$b blocked $blocked"; exit 0; }
+
+    state=$(printf '%s' "$records" | jq -r '[.[] | select((.id // "") == "")][0].state // "none"')
+    case "$state" in
+      working)
+        case " $seen_working " in *" $b "*) ;; *) seen_working="$seen_working $b" ;; esac
+        ;;
+      done | error)
+        echo "$b $state"
+        exit 0
+        ;;
+      idle)
+        # Agents also report idle before their first turn, so idle only means
+        # finished once the agent has been seen working, or stays idle for long.
+        case " $seen_working " in *" $b "*) echo "$b idle"; exit 0 ;; esac
+        [ "$(elapsed)" -gt 90 ] && { echo "$b idle (never seen working)"; exit 0; }
+        ;;
+      none)
+        [ "$(elapsed)" -gt 30 ] && { echo "$b silent (no status reported: read its screen)"; exit 0; }
+        ;;
+    esac
+  done
+  [ "$(elapsed)" -gt "$timeout" ] && { echo "timeout"; exit 1; }
+  sleep 3
+done
