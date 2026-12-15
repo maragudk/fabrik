@@ -9,11 +9,12 @@ This is built for Markus's own use -- others are free to use and copy it, but de
 - `.antigravity-plugin/` -- Antigravity plugin manifest (`plugin.json`)
 - `.antigravity/agents/` -- Antigravity sub-agent definitions (semantic ports of `agents/`)
 - `.claude-plugin/` -- marketplace.json + plugin.json
+- `.codex-plugin/` -- Codex plugin manifest (`plugin.json`), which declares the Codex SessionStart hook inline, because Codex rejects the `modules` key in `hooks/hooks.json`
 - `.codex/agents/` -- Codex sub-agent definitions (semantic ports of `agents/`)
 - `skills/` -- all skills (some originally copied from maragudk/skills; new ones are written here)
 - `agents/` -- Claude Code sub-agent definitions (builder, lead, writer)
 - `hooks.json` -- Antigravity lifecycle hooks pointing at `hooks/scripts/session-start.sh`
-- `hooks/` -- `hooks.json` (Claude Code and Codex) + scripts (session start welcome message, AGENTS.md injection, git hook installation)
+- `hooks/` -- `hooks.json` (Claude Code) + scripts (session start welcome message, AGENTS.md injection, git hook installation, background self-update in Codex and Antigravity)
 - `hooks/git-hooks/` -- global git hooks with secret scanning, copied to `~/.config/fabrik/git-hooks/` by the session-start hook
 - `hooks/test/` -- tests for the git hooks and their installer (`bash hooks/test/test-git-hooks.sh`)
 - `hooks/modules/` -- Claude Code hooks modules (TypeScript), each registered from `index.ts`, the one module `hooks/hooks.json` can list under `modules`; tests run with `claude plugin test .`
@@ -34,7 +35,7 @@ Sub-agent definitions exist in three platform-specific formats: Claude Code uses
 
 When adding a new skill or sub-agent, also add a one-line entry to `README.md` in the same commit -- skills go under "Available Skills", sub-agents under "Available Sub-agents". Both lists are alphabetical and use the format `- **name** - one-line description`. Each logical sub-agent gets one README entry, not one per platform format. Anything not listed in the README is invisible to anyone browsing the repo.
 
-Lifecycle hooks live in both `hooks/hooks.json` (Claude Code and Codex) and `hooks.json` at the repo root (Antigravity); keep hook additions or changes in sync across both. Hooks modules (`hooks/modules/`) are the exception: they're Claude Code only, with no Codex or Antigravity equivalent.
+Lifecycle hooks live in `hooks/hooks.json` (Claude Code), `.codex-plugin/plugin.json` (Codex), and `hooks.json` at the repo root (Antigravity); keep hook additions or changes in sync across all three. Hooks modules (`hooks/modules/`) are the exception: they're Claude Code only, with no Codex or Antigravity equivalent.
 
 ## Vendored skills
 

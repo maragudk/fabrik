@@ -41,7 +41,7 @@ Start a new session, then use `/hooks` to review and trust the SessionStart hook
 agy plugin install https://github.com/maragudk/fabrik
 ```
 
-Re-run the command to update.
+The SessionStart hook keeps the plugin up to date, with a `git pull` in the background.
 
 To enable the custom agents (`lead`, `builder`, `writer`) globally and override the plugin's Claude Code `lead` definition, link `.antigravity/agents` from a local clone (ensure `~/.gemini/config/agents` does not already exist so `ln -s` does not nest inside it, or copy `.antigravity/agents/*.md` into `~/.gemini/config/agents/`):
 
@@ -95,4 +95,4 @@ A lead starts its builders and writers as full agents in tabs of its Rex session
 
 - **resource-watch** - Claude Code only: tells the agent, once per crossing, when the main disk has under 10 GB free, another volume it uses is at least 95% full, `/Volumes/990` is unmounted, swap passes 10,000 MB, `fseventsd` reaches 10 GB, or the 5-minute load average reaches 4× the core count; the main disk, swap, and `fseventsd` wake an idle session
 - **session-watch** - Claude Code only: in a `fabrik:lead` session, saves a trace of the conversation (your text, which tools were used, the model's text) to `docs/conversations/drafts/` before each compaction, where the project keeps `docs/conversations/`, asks the lead to commit it, and shows a status line while drafts wait; in any session, `/export-trace` saves the same trace on request, creating `docs/conversations/` if needed; also reports the account's weekly usage, with Fable's own weekly window, at every 5 percentage points
-- **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks
+- **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks; in Codex and Antigravity, which don't keep plugins up to date themselves, it also updates fabrik in the background for the next session
