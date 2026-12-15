@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Guide for making code reviews. Use this when asked to make code reviews, or ask to use it before committing changes.
+description: Review a change with a panel of competing reviewers, and surface only the issues they agree on or that are serious. Use this when asked to review code or a change, for a sub-agent's self-review of its own work, or when asked to use it before committing. In Claude Code the panel spans three model families (Claude, OpenAI via codex, Gemini via agy) and takes minutes, and the skill's full name is `fabrik:code-review`, not the built-in `code-review`.
 license: MIT
 ---
 

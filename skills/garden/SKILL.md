@@ -16,7 +16,7 @@ Inspired by the "doc-gardening" and "garbage collection" concepts from agent-fir
 2. **Scan** -- survey the project for maintenance issues
 3. **Select** -- pick the single most worthwhile issue to fix
 4. **Fix** -- make the change, commit it
-5. **Self-review** -- review the fix with the code-review skill
+5. **Self-review** -- review the fix with fabrik's code-review skill
 6. **Iterate** -- if reviewers find problems, fix and re-review (max 3 rounds)
 7. **Ship** -- open a PR against the main branch
 
@@ -118,7 +118,7 @@ Run the project's tests, linters, and build, and make sure they pass, then commi
 
 ## Step 5: Self-review
 
-Invoke the code-review skill on the change, and follow its method. Give it the worktree path from Step 1 as the repository to review -- the change is the `garden/` branch against the main branch. Pass as its additional concerns the finding you selected in Step 3, and these checks for the reviewers:
+Invoke fabrik's code-review skill on the change, and follow its method. In Claude Code that is `fabrik:code-review`, not the built-in `code-review` skill. Give it the worktree path from Step 1 as the repository to review -- the change is the `garden/` branch against the main branch. Pass as its additional concerns the finding you selected in Step 3, and these checks for the reviewers:
 
 - Check that the fix doesn't introduce new problems (e.g., updating a doc reference that accidentally breaks another cross-reference)
 - Verify the fix actually addresses the finding -- not just that it's a valid change, but that it's the right change
