@@ -21,7 +21,7 @@ Use this skill in these scenarios:
    - Major achievements or project releases
    - Community-relevant updates or announcements
 
-**Important:** Only suggest posting proactively when in public repositories. Never suggest posting for private or internal work.
+**Important:** Only suggest posting proactively when in public repositories. Never suggest posting for private or internal work, and never share sensitive information or private repository details in a post.
 
 ## Core Capabilities
 
@@ -40,11 +40,7 @@ echo "Your longer message
 with multiple lines" | bsky post --stdin
 ```
 
-**Best practices:**
-- Keep posts concise and engaging
-- Use proper formatting and line breaks for readability
-- Consider adding relevant hashtags at the end
-- **URLs must include the `https://` protocol prefix** -- bare domains like `www.example.com/path` will NOT be rendered as clickable links. Always use `https://www.example.com/path`
+**URLs must include the `https://` protocol prefix** -- bare domains like `www.example.com/path` will NOT be rendered as clickable links. Always use `https://www.example.com/path`
 
 ### 2. Posts with Images
 
@@ -136,69 +132,6 @@ Threads are useful for two things:
 - Always reply to the *most recent* post in the thread so replies stay in order
 - Capture the `at://` URI from each post's output before making the next reply
 - Keep each post in a thread self-contained enough to make sense, but let the thread tell the full story
-
-## Workflow Guidelines
-
-When creating a post:
-
-1. **Determine the content type** - Text only, with images, with video, reply, or quote
-2. **Prepare the message** - Craft clear, concise text that provides context
-3. **Prepare media if applicable** - Ensure images/videos are accessible and write descriptive alt text
-4. **Construct the command** - Use appropriate flags based on content type
-5. **Execute the post** - Run the `bsky post` command
-6. **Verify success** - Check command output for confirmation
-
-## Content Guidelines
-
-When suggesting or creating posts:
-
-- **Be authentic** - Share genuine insights and achievements
-- **Provide value** - Ensure the post offers something useful to the community
-- **Include context** - Don't assume everyone has background knowledge
-- **Be professional** - Maintain appropriate tone for technical social media
-- **Respect privacy** - Never share sensitive information or private repository details
-- **Consider timing** - Only suggest sharing when the work is meaningful enough to warrant it
-
-## Example Scenarios
-
-### Scenario 1: Announcing a New Feature
-
-```bash
-bsky post "Just shipped a new feature in my Go library: automatic retry logic with exponential backoff!
-
-Makes handling transient failures much easier. Check it out: https://github.com/user/repo" \
-  --image feature-screenshot.png \
-  --image-alt "Code snippet showing the new retry configuration API"
-```
-
-### Scenario 2: Sharing a Technical Insight
-
-```bash
-echo "TIL: Go's io.Pipe() is incredibly useful for streaming data between goroutines without buffering.
-
-Perfect for processing large files without loading everything into memory.
-
-Example use case: streaming CSV parsing → transformation → JSON encoding" | bsky post --stdin
-```
-
-### Scenario 3: Project Milestone
-
-```bash
-bsky post "Just reached 1,000 stars on my open source project!
-
-Thanks to everyone in the community for the support and contributions. This wouldn't be possible without you!" \
-  --image milestone-screenshot.png \
-  --image-alt "GitHub repository page showing 1,000 stars"
-```
-
-### Scenario 4: Replying to Feedback
-
-When someone shares or comments on your work, reply directly:
-
-```bash
-echo "Thanks for the detailed feedback! I've opened an issue to track this enhancement." \
-  | bsky post --stdin -r "at://did:plc:xyz/app.bsky.feed.post/abc123"
-```
 
 ## Notes
 
