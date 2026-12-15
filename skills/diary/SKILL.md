@@ -22,9 +22,9 @@ A "step" is a logical chunk of work, not necessarily a single commit. Examples: 
 
 Diary files live at `docs/diary/YYYY-MM-DD-<slug>.md` relative to the project root.
 
-- The date is when work on the task started
+- The date is when the session's work on the task started
 - The slug is free-form: a feature name, ticket reference, or whatever describes the task
-- One file per task or feature -- if work spans multiple days, steps accumulate in the same file
+- One file per task or feature within a session -- a task picked up again in a later session gets a new file, which can name the earlier one
 - Create the `docs/diary/` directory if it doesn't exist
 
 Examples:
