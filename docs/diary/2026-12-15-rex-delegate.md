@@ -137,3 +137,65 @@ The writer has to read correctly for three callers at once. Naming a report file
 ### Future work
 
 The skill has no stored eval cases. A run needs a Rex terminal and live CLIs, which `claude plugin eval` doesn't provide, so the check stays a manual trial for now.
+
+## Step 3: Run the session-start hook in Codex again, and update fabrik in Codex and Antigravity
+
+**Author:** main, from the report of the builder `self-update`, which ran in a Rex tab and a worktree of its own and skipped the diary
+
+### Prompt Context
+
+**Verbatim prompt:** Make sure the fabrik plugin auto-updates for agy and codex, not sure how that works
+
+**Interpretation:** Find out how each of the two updates an installed plugin, and close the gap. Research showed neither does it reliably, and Markus said yes to doing it from fabrik's own session-start hook. On the way I had found that Codex 0.177.4 doesn't run that hook at all, so that had to be fixed first.
+
+**Inferred intent:** A builder started in Codex or agy should run the same fabrik as the lead that started it, without anyone remembering to update.
+
+### What I did
+
+I gave the work to a Claude Code builder through the new flow: a worktree on its own branch, a brief in a handoff directory, a tab started with `claude --agent fabrik:builder --effort high --permission-mode auto`, and the wait script. It finished without questions, and I cherry-picked its three commits onto this branch, resolving one conflict in `/README.md` where we had both edited the Codex install steps.
+
+The builder added `/.codex-plugin/plugin.json`, a Codex manifest that declares the SessionStart hook inline as `${PLUGIN_ROOT}/hooks/scripts/session-start.sh --codex`. In `/hooks/scripts/session-start.sh` it added the `--codex` flag and an `update` function that the script starts in the background, in Codex and Antigravity modes only, just before printing its output. In Codex it runs `codex plugin marketplace upgrade maragu`. In Antigravity it runs `git pull --ff-only --quiet` in the plugin directory, but only if that directory has a `.git` directory of its own and is a shallow clone. `/hooks/test/test-git-hooks.sh` got a self-update section with `codex` and `git` stubs on `PATH`, and `/AGENTS.md` and `/README.md` now describe three hook files instead of two.
+
+### Why
+
+Codex reads `.codex-plugin/plugin.json` before `.claude-plugin/plugin.json`, and a `hooks` entry in the manifest switches off its fallback to `/hooks/hooks.json`, the file it choked on. The two alternatives both hurt Claude Code: a `hooks` entry in `.claude-plugin/plugin.json` would run the hook twice there, and Claude Code needs the `modules` key in `/hooks/hooks.json`.
+
+The guards on the Antigravity pull exist because `agy plugin install <local dir>` copies the directory with its `.git`. For a worktree, that is a file pointing at the development checkout, so a pull in the "installed copy" would move a branch in the development repository. `agy plugin install <url>` makes a shallow clone with a real `.git` directory, and only that is pulled.
+
+### What worked
+
+- A real Codex session in a throwaway `CODEX_HOME` ran the hook: stderr showed `hook: SessionStart Completed`, and the model quoted the "Current machine" sentence that only the hook injects. The same setup at the old commit gave the parse warning and no hook.
+- The Codex update, end to end: with Codex's own startup upgrade cut off from the test upstream, the hook's call upgraded the marketplace snapshot and the installed copy, and the next session saw the new version.
+- The Antigravity update: `agy plugin install` from a URL made a shallow clone, and the exact hook command fast-forwarded it after a new upstream commit, silently.
+- `bash hooks/test/test-git-hooks.sh` gives 394 passed, 0 failed, and `claude plugin test .` 40 pass, on the combined branch too. The builder checked that removing the shallow guard, the `.git` guard, or the mode gate each fails tests.
+- The builder's cross-model review ran from inside its tab, with all three reviewers, and found real faults that it fixed: the `PLUGIN_ROOT` heuristic beat `--codex`, the background pull raced the script's own reads, and the shallow check alone passed for agy's copy of a worktree of a shallow checkout.
+
+### What didn't work
+
+- `codex exec` without `< /dev/null` hung for five minutes on `Reading additional input from stdin...`.
+- A real agy session couldn't run in a throwaway `HOME`: `Error: authentication timed out.` So the Antigravity side is verified by running the hook command in a clone that agy made, not inside an agy session.
+- `agy plugin install https://git.invalid/fabrik.git` failed with `Error: failed to parse GitHub URL: currently only supports github.com: git.invalid`, so the test upstream had to stand in for a github.com URL through `url.insteadOf`.
+
+### What I learned
+
+- Codex sets `CLAUDE_PLUGIN_ROOT` as well as `PLUGIN_ROOT`, so only the flag tells it from Claude Code.
+- `codex exec` runs Codex's own marketplace upgrade at startup. The hook's upgrade matters for interactive sessions that attach to a long-running background server.
+- Codex ties its trust in a plugin's hooks to a hash of the whole plugin. After every fabrik update, an interactive Codex session starts with a blocking "Hooks need review" prompt (`blocked permission` in Rex), and the hook doesn't run until it is trusted. I confirmed that in a tab: choosing "Continue without trusting" lets the session go on. Before this change Codex never asked, because it couldn't parse the hook file at all.
+- agy's install turns the `CLAUDE.md` symlink into a regular file, so its clone always shows ` T CLAUDE.md`. That blocks a fast-forward only if a commit changes that symlink.
+
+### What was tricky
+
+Proving that the hook's upgrade did anything when `codex exec` upgrades by itself. The builder gave the session a git config that couldn't reach the test upstream, and only the hook's `codex` call, through a wrapper on `PATH`, one that could.
+
+The hook review prompt meets the tab flow head on: a codex builder started after a fabrik update stops at that prompt. The skill now tells the lead to continue without trusting and to tell the user, since trusting hooks is the user's decision.
+
+### What warrants review
+
+- `update` and the mode `case` in `/hooks/scripts/session-start.sh`, and `/.codex-plugin/plugin.json`.
+- The self-update section at the end of `/hooks/test/test-git-hooks.sh`.
+- Whether the "Hooks need review" prompt after each update is acceptable in daily Codex use. Starting codex builders with `--dangerously-bypass-hook-trust` would avoid it in tabs, at the price the flag's name states. I left that out.
+- `agy plugin validate .` reports two errors that predate this change: `agents/builder.md` and `agents/writer.md` use the model tiers `opus` and `fable`, which Antigravity doesn't know.
+
+### Future work
+
+The update can't be watched working in a real agy session until this is pushed and the installed clone on a machine falls behind.

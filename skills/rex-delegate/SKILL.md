@@ -69,6 +69,7 @@ codex -p builder --approve-for-me --add-dir <handoff dir> "<prompt> You are in a
 - `-p builder` loads the role as a profile; the README's install steps link it. codex has no flag for starting a session as an agent.
 - `--approve-for-me` is codex's auto mode: a sandbox, with an automatic reviewer for requests to leave it.
 - The sentence about git is there because a commit in a worktree writes outside the sandbox. Without it, a builder sometimes reported the blocked commit and stopped instead of asking to retry.
+- codex ties its trust in a plugin's hooks to the plugin's contents, so after each fabrik update it starts with a "Hooks need review" prompt. Trusting hooks is the user's call: continue without trusting, which only costs the builder fabrik's session context, and tell the user that codex is waiting for their review.
 
 **agy**
 
