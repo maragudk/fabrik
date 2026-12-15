@@ -25,6 +25,7 @@ Diary files live at `docs/diary/YYYY-MM-DD-<slug>.md` relative to the project ro
 - The date is when the session's work on the task started
 - The slug is free-form: a feature name, ticket reference, or whatever describes the task
 - One file per task or feature within a session -- a task picked up again in a later session gets a new file, which can name the earlier one
+- A session includes its sub-agents: a sub-agent continues the file that the agent who spawned it started, such as a builder writing into its lead's diary file
 - Create the `docs/diary/` directory if it doesn't exist
 
 Examples:
@@ -86,7 +87,7 @@ Brief description of the goal and context for this task.
 - **Absolute paths from project root.** All file paths referenced in the diary are absolute relative to the project root (e.g., `/src/handler.go`).
 - **Prompt Context is verbatim.** Copy the user's prompt exactly as given. Don't paraphrase the verbatim section.
 - **Identify authorship.** Put a `**Author:**` line right under each step heading you write so it's obvious who wrote it -- your sub-agent name if you're a named sub-agent, or `main` if you're the main agent.
-- **Don't modify old diary entries.** Only edit a diary file if it was created in the current session. Subsequent work should create a new diary file rather than revising earlier entries -- diaries are a historical narrative, not a living document.
+- **Don't modify old diary entries.** Only edit a diary file if it was created in the current session, by you or by the agent you are working for. Subsequent work should create a new diary file rather than revising earlier entries -- diaries are a historical narrative, not a living document.
 
 ## When to Activate
 
