@@ -75,7 +75,9 @@ This keeps the model's context, so use it when the user reacts to the opinion ("
 
 ### Code review
 
-For "second opinion on this diff/branch/commit", prefer `codex exec review` over a hand-rolled prompt. It is a dedicated review mode with a strict reviewer prompt -- only definite bugs introduced by the change, pre-existing problems excluded, "prefer no findings" over speculation -- and it is read-only by construction.
+For "second opinion on this diff/branch/commit", prefer `codex exec review` over a hand-rolled prompt. It is a dedicated review mode with a strict reviewer prompt -- only definite bugs introduced by the change, pre-existing problems excluded, "prefer no findings" over speculation.
+
+Unlike the core command, it is not read-only: it runs in codex's workspace-write sandbox, so it can write in the repository it reviews. Its prompt gives it no reason to, but where a stray write would hurt, capture the diff to a file and use plain `codex exec -s read-only` instead. Forcing the review mode read-only with `-c sandbox_mode="read-only"` doesn't work: git then fails to run, and the review comes back without having read the diff.
 
 ```sh
 codex exec review --base main -o "$DIR/review.md" </dev/null > "$DIR/review.log" 2>&1
