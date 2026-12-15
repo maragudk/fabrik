@@ -3,37 +3,16 @@
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 MODE="default"
-if [ "${1:-}" = "--antigravity" ] || { [ -n "${PLUGIN_ROOT:-}" ] && [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; }; then
-  MODE="antigravity"
-elif [ "${1:-}" = "--codex" ]; then
+case "${1:-}" in
+  --antigravity) MODE="antigravity" ;;
   # Codex sets CLAUDE_PLUGIN_ROOT too, so only the flag tells it apart.
-  MODE="codex"
-fi
-
-# Claude Code keeps fabrik up to date itself. Codex refreshes Git marketplaces
-# only when its background server starts, which can be days apart, and
-# Antigravity never updates a plugin installed from a Git URL. So start an
-# update in the background, silently, for the next session to pick up.
-update() {
-  case "$MODE" in
-    codex)
-      # Touches only Codex's own copy of a Git marketplace.
-      codex plugin marketplace upgrade maragu
-      ;;
-    antigravity)
-      # Pull only into the shallow clone `agy plugin install <url>` makes.
-      # Neither a development checkout nor agy's copy of one (whose .git still
-      # points at the checkout) is shallow.
-      local root
-      root=$(cd "$SCRIPT_DIR/../.." && pwd) || return
-      [ "$(git -C "$root" rev-parse --is-shallow-repository)" = "true" ] || return
-      GIT_TERMINAL_PROMPT=0 git -C "$root" pull --ff-only --quiet
-      ;;
-  esac
-}
-if [ "$MODE" != "default" ]; then
-  update < /dev/null > /dev/null 2>&1 &
-fi
+  --codex) MODE="codex" ;;
+  *)
+    if [ -n "${PLUGIN_ROOT:-}" ] && [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
+      MODE="antigravity"
+    fi
+    ;;
+esac
 
 # By default, the working directory is the project root. Under --antigravity
 # (or PLUGIN_ROOT without CLAUDE_PLUGIN_ROOT), stdin JSON supplies the project
@@ -99,6 +78,35 @@ if [ -n "$GIT_HOOKS_WARNING" ]; then
 ## Secret scanning
 
 Warning: $GIT_HOOKS_WARNING"
+fi
+
+# Claude Code keeps fabrik up to date itself. Codex refreshes Git marketplaces
+# only when its background server starts, which can be days apart, and
+# Antigravity never updates a plugin installed from a Git URL. So start an
+# update in the background, silently, for the next session to pick up. It
+# starts only now, after this script has read the files a pull would replace.
+update() {
+  case "$MODE" in
+    codex)
+      # Updates only Codex's own copy of a Git marketplace, never a local one.
+      codex plugin marketplace upgrade maragu
+      ;;
+    antigravity)
+      # Pull only into a clone of its own that is shallow, like the one
+      # `agy plugin install <url>` makes. That leaves out a plugin directory
+      # without its own .git directory, such as agy's copy of a worktree, whose
+      # .git file still points at the development checkout, and development
+      # checkouts, which are full clones.
+      local root
+      root=$(cd "$SCRIPT_DIR/../.." && pwd) || return
+      [ -d "$root/.git" ] || return
+      [ "$(git -C "$root" rev-parse --is-shallow-repository)" = "true" ] || return
+      GIT_TERMINAL_PROMPT=0 git -C "$root" pull --ff-only --quiet
+      ;;
+  esac
+}
+if [ "$MODE" != "default" ]; then
+  update < /dev/null > /dev/null 2>&1 &
 fi
 
 # Antigravity fails to process SessionStart output when systemMessage.metadata

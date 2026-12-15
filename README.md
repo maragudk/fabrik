@@ -33,7 +33,7 @@ ln -s "$(pwd)/.codex/agents/writer.toml" ~/.codex/writer.config.toml
 
 The last two links make the builder and the writer available as profiles (`codex -p builder`), which is how a lead starts them in Rex tabs. Codex saves settings changed in such a session to the profile file, so a trust dialog accepted there adds a `[projects]` entry to the linked definition; remove it rather than commit it.
 
-Start a new session, then use `/hooks` to review and trust the SessionStart hook.
+Start a new session, then use `/hooks` to review and trust the SessionStart hook. Codex ties that trust to the plugin's contents, so it asks again after each update.
 
 ### Antigravity
 
