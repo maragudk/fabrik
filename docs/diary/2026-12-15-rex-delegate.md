@@ -243,3 +243,47 @@ The reworded bullet under "codex" in `/skills/rex-delegate/SKILL.md`. Step 3 of 
 ### Future work
 
 If the first session after an update matters, the lead could close that tab and start the builder again once the hook is trusted.
+
+## Step 5: Trust all hooks at codex's prompt instead of reviewing them
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Trust all and continue
+
+**Interpretation:** At codex's "Hooks need review" prompt the lead picks "Trust all and continue", not the review that step 4 described. This answered my question after I had checked what each choice does to the session that is waiting.
+
+**Inferred intent:** The first codex builder after a fabrik update should already run with fabrik's session context, and the lead shouldn't have to restart it.
+
+### What I did
+
+I made two throwaway `CODEX_HOME` directories with fabrik installed from the main checkout as a local marketplace, so its hook was new in both, and started codex in a tab with each, with a prompt asking for the "Current machine" sentence that only the hook injects. In the first I went through "Review hooks" and trusted the hook; in the second I chose "Trust all and continue". Then I rewrote the codex bullet in `/skills/rex-delegate/SKILL.md`.
+
+### Why
+
+Step 4 left open whether the session in which trust is granted runs the hook. It decides whether a builder started right after an update is a full fabrik builder.
+
+### What worked
+
+"Trust all and continue": the session showed `Hook · Welcome to fabrik.` and answered `In this session, you're running on: Mac mini (hostname mini5).`
+
+### What didn't work
+
+"Review hooks", then trusting the hook: the session answered `NONE`. Codex starts the session as soon as the review opens, before anything in it can be trusted.
+
+### What I learned
+
+At that prompt, the keys `1` and `3` confirm at once, but `2` only moved the selection and needed Enter. The skill doesn't say which keys to press.
+
+### What was tricky
+
+The trade. The prompt says only how many hooks are waiting, not whose, so "Trust all" can trust a hook that isn't fabrik's. I proposed keeping the review and restarting the builder afterwards; Markus chose "Trust all and continue".
+
+### What warrants review
+
+The codex bullet about hooks in `/skills/rex-delegate/SKILL.md`. It replaces the advice in steps 3 and 4.
+
+### Future work
+
+None.
