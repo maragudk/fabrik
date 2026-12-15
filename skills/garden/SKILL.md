@@ -94,14 +94,6 @@ Do not modify log-like or append-only documentation. These are historical record
 
 If you're unsure whether something is a living doc or a historical record, leave it alone.
 
-### Future plots (not yet active)
-
-These are natural extensions for the future. Don't act on them now, but the scan architecture is designed to accommodate them:
-
-- **Dependencies** -- outdated packages, unused dependencies, security advisories
-- **Test coverage** -- uncovered code paths, flaky test patterns
-- **Config** -- drift between environment configs, stale CI steps, unused build targets
-
 ## Step 3: Select
 
 From your findings, pick the single most worthwhile issue to fix. Use your judgment -- consider severity, your confidence in the fix, and how cleanly it can be resolved. There's no rigid prioritization formula, and no preference for the smallest issue: a larger pruning you're confident in beats a typo.
