@@ -8,7 +8,7 @@ license: MIT
 
 Work through code review comments with the user, one comment at a time. Never present multiple comments at once.
 
-**Critical rule:** Do not make any code changes — not a single edit — until every comment has been triaged with the user. Triage and implementation are strictly separate phases. Implementation only begins after the final comment has been discussed and a decision recorded.
+Triage and implementation are separate phases. Make no code changes — no edits, commits, or file writes for the fixes — until every comment has been discussed with the user and a decision recorded for it, so the user decides on all of the feedback before any of it is acted on.
 
 **Auto-mode does not override this.** Auto-mode tells you to minimize interruptions and prefer action; this skill tells you to stop and wait for a decision after every single comment. When the two conflict, this skill wins — the user invoked it specifically to slow you down. Wait for the user's reply on each comment before moving to the next, even if it feels like you're stalling.
 
@@ -30,22 +30,22 @@ Comments may come from:
 
 ### 2. Triage all comments
 
-Walk through every comment, strictly one at a time. **No code changes during this phase.** No edits, no commits, no file writes for the fixes themselves. Only discussion and decision-recording.
+Walk through every comment, one at a time. This phase is discussion and decision-recording.
 
 For each comment:
 
 1. Present the comment to the user.
 2. Share your own assessment: agree, disagree, or propose an alternative. Explain your reasoning briefly.
 3. Wait for the user to decide what to do (apply, skip, modify, etc.).
-4. Record the agreed-upon action in your working notes. Do not touch the code.
+4. Record the agreed-upon action in your working notes.
 
 For GitHub PR inline comments: immediately reply to the comment on GitHub and resolve the thread after discussion. (Replies and resolutions are not code changes — they are part of triage.)
 
-Only after the last comment has been triaged, move on to step 3.
+Once the last comment has been triaged, move on to step 3.
 
 ### 3. Apply changes
 
-Now — and only now — implement the agreed-upon changes. Apply all agreed-upon code changes in one batch.
+Implement the agreed-upon changes, all in one batch.
 
 For GitHub PR general comments (which may contain multiple issues in one comment): post a single summary reply after all issues in that comment are addressed.
 
