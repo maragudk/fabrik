@@ -101,14 +101,14 @@ Replace each failed CLI with an extra Claude reviewer: another Agent call with `
 Name each reviewer by family and, where known, model:
 
 - **Claude:** "Claude (fable)". Number them when there is more than one, e.g. "Claude (fable) #2 (substitute for agy)".
-- **OpenAI:** the model and effort from the `codex.log` header, e.g. "OpenAI gpt-6.2-astra, high (codex)".
+- **OpenAI:** the model and effort from the `codex.log` header, e.g. "OpenAI gpt-6.3-astra, high (codex)".
 - **Gemini:** agy's JSON output doesn't name the model; second-opinion's agy "Model and effort" section says where the configured model is recorded. If you can't read it, write "Gemini (agy, configured model)".
 
 Then apply the rules in "Surfacing issues".
 
 ## Method in Codex and Antigravity
 
-The cross-model panel is Claude Code only. In Codex and Antigravity, dispatch two subagents of the same family instead, both on the same brief: `brief.md` plus the scope section from step 1. Point the scope section at the change itself, e.g. "branch foo against main, including uncommitted changes", rather than at a diff file, and skip the rest of the Claude Code method: the scratch directory, the preflight, and the CLIs. Run them on the most capable model available: in Codex, use `gpt-6.2-astra`; in Antigravity, use `TypeName: "research"` and `Model: "pro"`. Reviewing is where depth pays off, regardless of which model wrote the code.
+The cross-model panel is Claude Code only. In Codex and Antigravity, dispatch two subagents of the same family instead, both on the same brief: `brief.md` plus the scope section from step 1. Point the scope section at the change itself, e.g. "branch foo against main, including uncommitted changes", rather than at a diff file, and skip the rest of the Claude Code method: the scratch directory, the preflight, and the CLIs. Run them on the most capable model available: in Codex, use `gpt-6.3-astra`; in Antigravity, use `TypeName: "research"` and `Model: "pro"`. Reviewing is where depth pays off, regardless of which model wrote the code.
 
 ## Surfacing issues
 

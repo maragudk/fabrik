@@ -59,8 +59,8 @@ To dial down for a quick, cheap opinion:
 codex exec -m gpt-6.2-sol -c model_reasoning_effort="medium" ...
 ```
 
-- Use `gpt-6.2-astra` when a difficult question needs deeper reasoning. For a quicker run, choose `gpt-6.2-sol`, `gpt-6.1-terra`, or `gpt-6-luna`.
-- Effort levels: `low`, `medium`, `high`, `xhigh`, plus `max` (deeper single-track reasoning) and `ultra` (parallel internal subagents) for genuinely gnarly problems -- both slow and allowance-hungry, and not available on Luna.
+- Use `gpt-6.3-astra` when a difficult question needs deeper reasoning. For a quicker run, choose `gpt-6.2-sol`, `gpt-6.1-terra`, or `gpt-6-luna`.
+- Effort levels: `low`, `medium`, `high`, `xhigh`, plus `max` (deeper single-track reasoning) and `ultra` (parallel internal subagents) for genuinely gnarly problems -- both slow and allowance-hungry. Luna has `max` but not `ultra`.
 - codex does not validate these values client-side; a typo silently degrades the run rather than erroring. Check the header line.
 
 ### Follow-ups
