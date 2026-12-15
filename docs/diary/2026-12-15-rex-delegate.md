@@ -199,3 +199,47 @@ The hook review prompt meets the tab flow head on: a codex builder started after
 ### Future work
 
 The update can't be watched working in a real agy session until this is pushed and the installed clone on a machine falls behind.
+
+## Step 4: Let the lead trust fabrik's hooks in codex
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** The lead should always trust fabrik hooks
+
+**Interpretation:** When a codex tab stops at "Hooks need review", the lead trusts the hooks that come from fabrik instead of continuing without them, as step 3 had it.
+
+**Inferred intent:** Codex builders should run with fabrik's session context without Markus having to approve the hook after every fabrik update.
+
+### What I did
+
+I looked at codex's review screen in a tab, with the throwaway `CODEX_HOME` from step 3, and then changed the codex bullet in `/skills/rex-delegate/SKILL.md`: the lead opens the review, trusts the hooks whose source is the fabrik plugin, leaves any other hook untrusted, and tells the user about those.
+
+### Why
+
+The startup prompt offers "Trust all and continue", but it only says how many hooks are new or changed, not whose they are. The review screen names each hook's source (`Plugin - fabrik@maragu`), so the lead can keep the standing permission to fabrik's hooks.
+
+### What worked
+
+In the tab, "Review hooks", Enter on the SessionStart row, and `t` on the hook turned its trust from `New hook - review required` to `Trusted`.
+
+### What didn't work
+
+Nothing failed.
+
+### What I learned
+
+The prompt given on the command line ran as soon as the review opened, before the hook was trusted. So the session in which the lead grants the trust probably still runs without the hook, and the next one has it. I didn't check whether "Trust all and continue" runs the hook in the same session.
+
+### What was tricky
+
+How much of the screen to describe. The skill says what to trust and why, and leaves the keys to the screen, which shows them.
+
+### What warrants review
+
+The reworded bullet under "codex" in `/skills/rex-delegate/SKILL.md`. Step 3 of this diary still describes the earlier advice, to continue without trusting; this step replaces it.
+
+### Future work
+
+If the first session after an update matters, the lead could close that tab and start the builder again once the hook is trusted.
