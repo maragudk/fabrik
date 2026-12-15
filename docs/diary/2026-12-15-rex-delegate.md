@@ -287,3 +287,100 @@ The codex bullet about hooks in `/skills/rex-delegate/SKILL.md`. It replaces the
 ### Future work
 
 None.
+
+## Step 6: Bring this machine up to date after the push
+
+**Author:** main
+
+This step and the next happened between steps 4 and 5; they are written down afterwards.
+
+### Prompt Context
+
+**Verbatim prompt:** Restart the codex background server, and install the updates for me, and trust codex hook for me
+
+**Interpretation:** Do on mini5 what I had listed as left for Markus after the push: get Codex and agy onto the pushed fabrik, and approve the hooks Codex was going to ask about.
+
+**Inferred intent:** Have the machine where leads run ready to use the new flow, without a round of prompts the first time a Codex builder starts.
+
+### What I did
+
+I restarted Codex's background server with `codex app-server daemon restart`, after checking with `ps` that no Codex session was attached to it. The old server, pid 88852, had been up since 14 December 12:06; the new one is pid 49583. I then ran `codex plugin marketplace upgrade maragu` and, for agy, `agy plugin install https://github.com/maragudk/fabrik`.
+
+To trust the hook I started `codex -m gpt-6-luna` in a Rex tab in the fabrik checkout, went from "Hooks need review" into the review, and trusted the one hook that was waiting, with source `Plugin - fabrik@maragu`. A second tab with a one-line prompt checked the result.
+
+### Why
+
+Codex refreshes a Git marketplace only when its server starts, and the installed agy copy still had the old hook, which can't update itself. Both needed one manual push over the line before the self-update from step 3 takes over.
+
+### What worked
+
+- The restart alone brought Codex's snapshot of the marketplace from `50da8d1` to `7229bf2`; the upgrade command answered ``Marketplace `maragu` is already up to date.`` The installed copy had `.codex-plugin/plugin.json` and the `rex-delegate` skill.
+- agy's install replaced the existing one and moved it from `7355430` to `7229bf2`, with 29 skills, 1 agent, and 1 hook.
+- The fresh Codex session started without a review prompt, showed `Hook · Welcome to fabrik.`, and answered `In this session, you're running on: Mac mini (hostname mini5).`
+
+### What didn't work
+
+Nothing failed.
+
+### What I learned
+
+- The review listed two SessionStart hooks. Rex's own, "Loading Rex terminal context" from `~/.codex/hooks.json`, was already trusted and active, so only fabrik's needed review. I had expected both to.
+- The daemon's helper process from 14 December, `codex app-server daemon pid-update-loop` (pid 88864), was still running after the restart. I left it alone.
+
+### What was tricky
+
+Whether to restart at all. Earlier I had not, because other agent sessions on this machine might have been using the server. This time Markus asked for it, and `ps` showed only the server itself.
+
+### What warrants review
+
+Nothing in the repository. On the machine: `codex plugin list` shows `fabrik@maragu` installed and enabled, and `agy plugin list` shows fabrik with 29 skills.
+
+### Future work
+
+Codex will ask again after the next fabrik update, since its trust is tied to the plugin's contents. Step 5 settles what a lead does then.
+
+## Step 7: Put the Rex setup in the README, and close the open ends
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** This is the main machine where this will be used. But make sure setup instructions are somewhere in the repo.
+
+**Interpretation:** No setup on other machines now. Check that everything a machine needs for the tab flow is written down in the repository, and add what is missing.
+
+**Inferred intent:** Be able to repeat today's setup on another machine later from the README alone.
+
+### What I did
+
+I compared what mini5 has against the install steps in `/README.md`. The Codex and agy installs, the two Codex profile links, and the agy agents link were there. Rex was not, so I added a "Rex" section after the Antigravity one: run the lead in a Rex terminal, and `rex skill setup` to install Rex's skill and session-start hook (commit `613769e`).
+
+This came out of going through the remaining open ends one at a time with Markus. The others were settled without changes: the untried definitions wait for the first real feature, the two `agy plugin validate .` errors stay, and the trust entries for the deleted trial paths in `~/.claude.json` stay.
+
+### Why
+
+The lead definitions and the skill say a lead needs Rex, but nothing told a reader how Rex gets into each harness.
+
+### What worked
+
+`rex skill status` gave the facts for the section: Rex installs a skill and a hook for Claude Code and Codex, a skill only for OpenCode and Pi, and has no entry for Antigravity. So the section says that `rex skill show` prints the same guide in agy.
+
+### What didn't work
+
+Nothing failed.
+
+### What I learned
+
+The `agy plugin validate .` errors come from agy reading the Claude Code definitions in `/agents/`: `Invalid model tier opus. The loader skips this agent`, and the same for `fable`. That is harmless, because agy takes builder, lead, and writer from the linked `/.antigravity/agents/`, and `agy agents` lists all three.
+
+### What was tricky
+
+Nothing.
+
+### What warrants review
+
+The "Rex" section in `/README.md`.
+
+### Future work
+
+None.
