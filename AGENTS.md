@@ -28,8 +28,6 @@ Always do implementation work in a git worktree under `.claude/worktrees/`, neve
 
 Pull requests are disabled on this repo. Commit on the worktree's local branch and fast-forward it into `main`; don't open PRs. Never push until Markus has approved the commit: the push gate replaces PR review as the last checkpoint, and approval of one commit doesn't carry over to the next.
 
-Fabrik doesn't use GitHub issues, so don't ask about issues to reference in commits.
-
 ## Adding a new skill, sub-agent, or hook
 
 Sub-agent definitions exist in three platform-specific formats: Claude Code uses `agents/<name>.md`, Codex uses `.codex/agents/<name>.toml`, and Antigravity uses `.antigravity/agents/<name>.md`. Every logical sub-agent exists in all three directories, so the platforms stay in step. When adding, removing, or changing an agent, update all three semantic versions in the same commit. Keep their names, descriptions, responsibilities, and scope boundaries aligned, while translating platform-specific metadata and terminology rather than copying it literally.
