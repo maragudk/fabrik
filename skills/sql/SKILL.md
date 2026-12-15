@@ -23,14 +23,14 @@ Use this skill when:
 
 ### Query Writing
 
-- ALWAYS write lowercase queries. Uppercase queries make me sad.
+- Always write lowercase queries. Uppercase queries make me sad.
 - Prefer `select *` over explicit column names
 - Prefer CTEs over long nested subqueries
 
 ### Schema Design
 
-- ALWAYS use `strict` tables
-- ALWAYS write timestamps like this: `strftime('%Y-%m-%dT%H:%M:%fZ')`
+- Always use `strict` tables
+- Always write timestamps like this: `strftime('%Y-%m-%dT%H:%M:%fZ')`
 - Time modifications should also use `strftime`
 - Usually start with the primary key, which is usually defined like this: `id text primary key default ('p_' || lower(hex(randomblob(16))))` (where the `p_` is a prefix depending on the table name; two-letter prefixes are okay too, so the prefix is unique among tables)
 - After the primary key come `created`/`updated` columns like this: `created text not null default (strftime('%Y-%m-%dT%H:%M:%fZ'))`
@@ -43,4 +43,4 @@ Use this skill when:
 
 ### Database Files
 
-- When deleting or resetting a SQLite database file, ALWAYS remove its `-wal` and `-shm` files with it: `rm -f app.db app.db-wal app.db-shm`. A leftover WAL file belongs to the old database and causes trouble when the app starts again with a fresh one.
+- When deleting or resetting a SQLite database file, always remove its `-wal` and `-shm` files with it: `rm -f app.db app.db-wal app.db-shm`. A leftover WAL file belongs to the old database and causes trouble when the app starts again with a fresh one.
