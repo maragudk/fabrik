@@ -49,6 +49,16 @@ To enable the custom agents (`lead`, `builder`, `writer`) globally and override 
 ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 ```
 
+### Rex
+
+A lead starts its builders and writers in tabs of its Rex session, so run the lead in a Rex terminal, on a machine that has the steps above done for each harness you want builders from.
+
+```shell
+rex skill setup
+```
+
+This installs Rex's own skill and session-start hook into Claude Code and Codex, which is where a lead gets Rex's guide from. Rex has no setup for Antigravity; `rex skill show` prints the same guide there.
+
 ## Available Skills
 
 - **ableton-live** - Guide for making music in Ableton Live 12 on macOS: Session vs Arrangement, warping, MIDI editing and MIDI Tools, routing, automation, Racks, every stock device and instrument, Push, sync, and shortcuts (distilled from the Live 12 reference manual)
