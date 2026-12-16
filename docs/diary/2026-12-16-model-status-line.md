@@ -65,3 +65,23 @@ None.
 ### What warrants review
 
 `medium` is still shown as `med`.
+
+## Step 3: The effort before the first request
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** It doesn't give me the effort (with a screenshot of `fabrik: Opus 5.5`), then: Hm, now it does.
+**Interpretation:** The effort was missing until the first request, and after `/reload-plugins`.
+**Inferred intent:** The effort should be on the line as soon as the line is.
+
+### What I did
+
+A probe mod under `claude -p` showed `$.session.model()` as `claude-opus-5-5`, `effortLevel` as unset, and the first `turn.step` with `effort: "medium"`. Markus's settings keep effort per model, in `modelSettings["claude-fable-5-2"].effortLevel`, which the session-start read missed. And a reload runs `session.start` again, which replaced the line a request had filled in with the model alone.
+
+`showModel` now reads `modelSettings[<model>].effortLevel`, then `effortLevel`, and on a reload keeps the model part that is already in `$.state`.
+
+### What warrants review
+
+With no effort in settings, the model's default effort still shows only from the first request: hooks modules can't read `CLAUDE_EFFORT`, and hardcoding each model's default would go stale.

@@ -44,11 +44,20 @@ export async function setStatus($: EngineInterface, part: Part, text: string | u
   $.ui.status(line)
 }
 
-// Shows the session's model at session start, before any request names its effort.
+// Shows the session's model at session start, with the effort settings give
+// it: the model's own `modelSettings` entry, else `effortLevel`. Without
+// either, the model's default effort shows from the first request. A reload
+// runs session start again, and keeps what a request already showed.
 export async function showModel($: EngineInterface) {
   try {
+    const kept = (await read($, parts)).model
+    if (kept !== undefined) return await setStatus($, 'model', kept)
     const model = await $.session.model()
-    const effort = await $.settings.read({ key: 'effortLevel' })
+    const settings = (await $.settings.read()) as {
+      effortLevel?: unknown
+      modelSettings?: Record<string, { effortLevel?: unknown } | undefined>
+    }
+    const effort = settings.modelSettings?.[model]?.effortLevel ?? settings.effortLevel
     await setStatus($, 'model', modelText(model, typeof effort === 'string' ? effort : undefined))
   } catch {
     // The first request fills it in.

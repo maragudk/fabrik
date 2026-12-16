@@ -12,12 +12,18 @@ function session(on: On) {
   const dials: {
     model: string
     effortLevel: string | undefined
+    modelSettings: Record<string, { effortLevel: string }>
     agentType: string | undefined
     drafts: string[]
-  } = { model: 'claude-opus-5-5', effortLevel: undefined, agentType: undefined, drafts: [] }
+  } = { model: 'claude-opus-5-5', effortLevel: undefined, modelSettings: {}, agentType: undefined, drafts: [] }
 
   on('session.model', () => ({ value: dials.model }))
-  on('settings.read', () => ({ value: dials.effortLevel === undefined ? {} : { effortLevel: dials.effortLevel } }))
+  on('settings.read', () => ({
+    value: {
+      modelSettings: dials.modelSettings,
+      ...(dials.effortLevel === undefined ? {} : { effortLevel: dials.effortLevel }),
+    },
+  }))
   on('session.info', () => ({ value: { transcriptPath: '/tmp/t.jsonl', agentType: dials.agentType } }))
   on('session.root', () => ({ value: ROOT }))
   on('session.usage', () => ({ value: { rateLimits: {} } }))
@@ -75,6 +81,27 @@ test('the session start shows the model and the effort in settings', async ($, o
   await $.session.start(SESSION)
 
   expect(status.text).toBe('Opus 5.5 high')
+})
+
+test("the model's own effort setting wins over the general one", async ($, on) => {
+  const { dials, status } = session(on)
+  dials.effortLevel = 'high'
+  dials.modelSettings = { 'claude-opus-5-5': { effortLevel: 'medium' }, 'claude-fable-5-2': { effortLevel: 'max' } }
+
+  await $.session.start(SESSION)
+
+  expect(status.text).toBe('Opus 5.5 med')
+})
+
+test('a reload keeps the effort a request showed', async ($, on) => {
+  const { status } = session(on)
+  await $.session.start(SESSION)
+  await step($, { effort: 'xhigh' })
+
+  // A reload runs session start again.
+  await $.session.start(SESSION)
+
+  expect(status.text).toBe('Opus 5.5 xhigh')
 })
 
 test('the model shows alone until a request names the effort', async ($, on) => {
