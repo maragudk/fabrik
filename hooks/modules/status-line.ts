@@ -1,7 +1,7 @@
 // status-line: fabrik's line under the prompt. Claude Code keeps one status
 // line per plugin, so fabrik's modules share it through `setStatus`, each with
 // a part of its own, joined in a fixed order. The model part is this module's
-// own: the main loop's model and effort level, abbreviated ("opus 5.5 · high"),
+// own: the main loop's model and effort level, abbreviated ("Opus 5.5 high"),
 // read at session start and from each of the main loop's model requests, so a
 // `/model` or `/effort` change shows at the next request. Claude Code only: a
 // hooks module, which Codex and Antigravity have no equivalent of.
@@ -72,16 +72,16 @@ export function register(on: On) {
 
 const EFFORTS: Record<string, string> = { low: 'low', medium: 'med', high: 'high', xhigh: 'xhigh', max: 'max' }
 
-// "claude-opus-5-5[1m]" and high: "opus 5.5 1m · high".
+// "claude-opus-5-5[1m]" and high: "Opus 5.5 1m high".
 export function modelText(model: string, effort?: string | number): string {
   const name = modelName(model)
   if (effort === undefined) return name
-  return `${name}${SEP}${typeof effort === 'number' ? effort : (EFFORTS[effort] ?? effort)}`
+  return `${name} ${typeof effort === 'number' ? effort : (EFFORTS[effort] ?? effort)}`
 }
 
 // A model id or display name, short: "claude-haiku-4-5-20251001" is
-// "haiku 4.5", "Opus 5.5 (1M context)" is "opus 5.5 1m". Anything else is
-// shown as it comes, lowercased.
+// "Haiku 4.5", "Opus 5.5 (1M context)" is "Opus 5.5 1m". Anything else is
+// shown as it comes, lowercased but for its first letter.
 export function modelName(model: string): string {
   let rest = model.trim().toLowerCase()
   let suffix = ''
@@ -91,6 +91,10 @@ export function modelName(model: string): string {
     rest = rest.slice(0, context.index)
   }
   const id = /^(?:claude-)?([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(rest)
-  if (id) return `${id[1]} ${id[2]}${id[3] === undefined ? '' : `.${id[3]}`}${suffix}`
-  return `${rest.replace(/^claude\s+/, '')}${suffix}`
+  if (id) return `${capitalize(id[1]!)} ${id[2]}${id[3] === undefined ? '' : `.${id[3]}`}${suffix}`
+  return `${capitalize(rest.replace(/^claude\s+/, ''))}${suffix}`
+}
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }

@@ -56,16 +56,16 @@ async function step($: EngineInterface, input: Partial<TurnStepInput>) {
 }
 
 test('model ids and names are shortened', () => {
-  expect(modelName('claude-opus-5-5')).toBe('opus 5.5')
-  expect(modelName('claude-opus-5-5[1m]')).toBe('opus 5.5 1m')
-  expect(modelName('claude-haiku-4-5-20251001')).toBe('haiku 4.5')
-  expect(modelName('claude-fable-5-2')).toBe('fable 5.2')
-  expect(modelName('claude-sonnet-4-20250514')).toBe('sonnet 4')
-  expect(modelName('Opus 5.5 (1M context)')).toBe('opus 5.5 1m')
-  expect(modelName('some-gateway/model-x')).toBe('some-gateway/model-x')
-  expect(modelText('claude-opus-5-5', 'medium')).toBe('opus 5.5 · med')
-  expect(modelText('claude-opus-5-5', 'xhigh')).toBe('opus 5.5 · xhigh')
-  expect(modelText('claude-opus-5-5', 31999)).toBe('opus 5.5 · 31999')
+  expect(modelName('claude-opus-5-5')).toBe('Opus 5.5')
+  expect(modelName('claude-opus-5-5[1m]')).toBe('Opus 5.5 1m')
+  expect(modelName('claude-haiku-4-5-20251001')).toBe('Haiku 4.5')
+  expect(modelName('claude-fable-5-2')).toBe('Fable 5.2')
+  expect(modelName('claude-sonnet-4-20250514')).toBe('Sonnet 4')
+  expect(modelName('Opus 5.5 (1M context)')).toBe('Opus 5.5 1m')
+  expect(modelName('some-gateway/model-x')).toBe('Some-gateway/model-x')
+  expect(modelText('claude-opus-5-5', 'medium')).toBe('Opus 5.5 med')
+  expect(modelText('claude-opus-5-5', 'xhigh')).toBe('Opus 5.5 xhigh')
+  expect(modelText('claude-opus-5-5', 31999)).toBe('Opus 5.5 31999')
 })
 
 test('the session start shows the model and the effort in settings', async ($, on) => {
@@ -74,17 +74,17 @@ test('the session start shows the model and the effort in settings', async ($, o
 
   await $.session.start(SESSION)
 
-  expect(status.text).toBe('opus 5.5 · high')
+  expect(status.text).toBe('Opus 5.5 high')
 })
 
 test('the model shows alone until a request names the effort', async ($, on) => {
   const { status } = session(on)
 
   await $.session.start(SESSION)
-  expect(status.text).toBe('opus 5.5')
+  expect(status.text).toBe('Opus 5.5')
 
   await step($, { effort: 'xhigh' })
-  expect(status.text).toBe('opus 5.5 · xhigh')
+  expect(status.text).toBe('Opus 5.5 xhigh')
 })
 
 test('a /model or /effort change shows at the next request, and a subagent changes nothing', async ($, on) => {
@@ -92,10 +92,10 @@ test('a /model or /effort change shows at the next request, and a subagent chang
   await $.session.start(SESSION)
 
   await step($, { model: 'claude-fable-5-2', effort: 'low' })
-  expect(status.text).toBe('fable 5.2 · low')
+  expect(status.text).toBe('Fable 5.2 low')
 
   await step($, { model: 'claude-haiku-4-5-20251001', agentId: 'agent-1' })
-  expect(status.text).toBe('fable 5.2 · low')
+  expect(status.text).toBe('Fable 5.2 low')
 })
 
 test('an unchanged line is not sent again at every request', async ($, on) => {
@@ -118,9 +118,9 @@ test('waiting drafts share the line with the model', async ($, on) => {
   await step($, { effort: 'high' })
 
   await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'turn-1', reason: 'answer' })
-  expect(status.text).toBe('opus 5.5 · high · 1 conversation draft to commit in docs/conversations/drafts/')
+  expect(status.text).toBe('Opus 5.5 high · 1 conversation draft to commit in docs/conversations/drafts/')
 
   dials.drafts = []
   await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'turn-2', reason: 'answer' })
-  expect(status.text).toBe('opus 5.5 · high')
+  expect(status.text).toBe('Opus 5.5 high')
 })

@@ -1,6 +1,6 @@
 # Diary: the model and effort level in fabrik's status line
 
-A new hooks module, `status-line`, shows the main loop's model and effort level, abbreviated, in the status line under the prompt: `opus 5.5 · high`.
+A new hooks module, `status-line`, shows the main loop's model and effort level, abbreviated, in the status line under the prompt: `Opus 5.5 high`.
 
 ## Step 1: The status line module
 
@@ -14,7 +14,7 @@ A new hooks module, `status-line`, shows the main loop's model and effort level,
 
 ### What I did
 
-Added `/hooks/modules/status-line.ts`. It reads `$.session.model()` and the `effortLevel` setting at session start, then takes the model and effort from every main-loop `turn.step` (subagents' steps are skipped). `modelName` shortens ids and display names: `claude-opus-5-5[1m]` is `opus 5.5 1m`, `claude-haiku-4-5-20251001` is `haiku 4.5`; `medium` becomes `med`.
+Added `/hooks/modules/status-line.ts`. It reads `$.session.model()` and the `effortLevel` setting at session start, then takes the model and effort from every main-loop `turn.step` (subagents' steps are skipped). `modelName` shortens ids and display names: `claude-opus-5-5[1m]` is `Opus 5.5 1m`, `claude-haiku-4-5-20251001` is `Haiku 4.5`; `medium` becomes `med`.
 
 `$.ui.status` holds one line per plugin, and `session-watch` already used it for the lead's drafts line, so the second module would have overwritten the first. `setStatus($, part, text)` now owns the line: each module sets its own part, kept in `$.state` as `fabrik.statusParts`, and the parts are joined in a fixed order (model, then drafts). `session-watch`'s `showDrafts` goes through it.
 
@@ -40,7 +40,6 @@ A reload resets module variables but keeps `$.state`. The line skips resending a
 
 ### What warrants review
 
-- Whether the format `opus 5.5 · high` is short enough.
 - Before the first request, the effort shows only if `effortLevel` is in settings; otherwise the model shows alone until the first request.
 - A change with `/model` or `/effort` shows at the next request, not immediately.
 - No `tsc` on this machine (no Node), so the modules were not type-checked here; the engine's test run compiled them.
@@ -48,3 +47,21 @@ A reload resets module variables but keeps `$.state`. The line skips resending a
 ### Future work
 
 None.
+
+## Step 2: "Opus 5.5 high"
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** Change it so it's "Opus 5.5 high", no separator
+**Interpretation:** Capitalize the model family and put a plain space between the model and the effort.
+**Inferred intent:** A line that reads like a name rather than a field list.
+
+### What I did
+
+`modelText` joins the model and effort with a space, and `modelName` capitalizes the family. The ` · ` separator between fabrik's parts (model, drafts) stays, since those are separate notices.
+
+### What warrants review
+
+`medium` is still shown as `med`.
