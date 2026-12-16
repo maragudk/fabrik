@@ -3,15 +3,17 @@
 // compaction of a lead's main conversation, in a project that keeps exported
 // conversations, it saves a trace of the conversation (the user's text, which
 // tools were used, and the model's text) to a draft, asks the lead to commit it
-// in the usual fashion, and keeps a status line under the prompt while drafts
-// wait. In any session, `/export-trace` saves the same draft on request, making
-// `docs/conversations/` where the project has none. It also reports the
-// account's weekly usage to the lead at every 5 percentage points. Claude Code
-// only: a hooks module, which Codex and Antigravity have no equivalent of.
-// Nothing here interrupts a turn.
+// in the usual fashion, and keeps a part of fabrik's status line under the
+// prompt while drafts wait. In any session, `/export-trace` saves the same
+// draft on request, making `docs/conversations/` where the project has none. It
+// also reports the account's weekly usage to the lead at every 5 percentage
+// points. Claude Code only: a hooks module, which Codex and Antigravity have no
+// equivalent of. Nothing here interrupts a turn.
 
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionMessage, SessionUsage } from 'claude-code'
+
+import { setStatus } from './status-line'
 
 const AGENT = 'fabrik:lead'
 // Where the project keeps exported conversations, if it does, and where drafts
@@ -138,7 +140,9 @@ async function listDrafts($: EngineInterface): Promise<string[]> {
 
 async function showDrafts($: EngineInterface) {
   const count = (await listDrafts($)).length
-  $.ui.status(
+  await setStatus(
+    $,
+    'drafts',
     count === 0
       ? undefined
       : `${count} conversation draft${count === 1 ? '' : 's'} to commit in ${DRAFTS_DIR}/`,

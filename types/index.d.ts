@@ -5,6 +5,10 @@
 // `unmounted:<mount point>`).
 export type ResourceWarned = Record<string, boolean>
 
+// `status-line`: the parts of fabrik's status line under the prompt, by part
+// (`model`, `drafts`).
+export type StatusParts = Partial<Record<string, string>>
+
 declare module 'claude-code' {
   interface PluginState {
     fabrik: {
@@ -14,6 +18,7 @@ declare module 'claude-code' {
       leadWeeklyStep: number
       // `session-watch`: how many conversation drafts this session has saved.
       leadDraftCount: number
+      statusParts: StatusParts
     }
   }
 }
