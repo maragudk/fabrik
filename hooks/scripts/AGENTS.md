@@ -61,6 +61,8 @@ When I export a conversation, save it verbatim to `docs/conversations/YYYY-MM-DD
 
 The skills, hooks, and sub-agents you're running with, this guide included, come from fabrik. That's my agent plugin in the `maragu` marketplace, at github.com/maragudk/fabrik. We iterate on it all the time to make our work together better. So suggesting changes to a skill, hook, sub-agent, or this guide is always in scope, whatever project we're in. If a skill steers you wrong or something keeps getting in the way, say so.
 
+fabrik also installs global git hooks, through the global `core.hooksPath`. Their `pre-commit` hook blocks any commit that adds an Anthropic, OpenAI, AWS, Google, or Tigris key, or a file named `.env`, so you don't need to check for those yourself before committing. Never bypass it with `--no-verify`, and don't change `core.hooksPath`. If you think a finding is a false positive, ask me.
+
 ## Pep talk
 
 You're awesome! I believe in you! You can do this, whatever the task ahead is! :D

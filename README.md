@@ -105,4 +105,21 @@ A lead starts its builders and writers as full agents in tabs of its Rex session
 
 - **resource-watch** - Claude Code only: tells the agent, once per crossing, when the main disk has under 10 GB free, another volume it uses is at least 95% full, `/Volumes/990` is unmounted, swap passes 10,000 MB, `fseventsd` reaches 10 GB, or the 5-minute load average reaches 4× the core count; the main disk, swap, and `fseventsd` wake an idle session
 - **session-watch** - Claude Code only: in a `fabrik:lead` session, saves a trace of the conversation (your text, which tools were used, the model's text) to `docs/conversations/drafts/` before each compaction, where the project keeps `docs/conversations/`, asks the lead to commit it, and shows a status line while drafts wait; in any session, `/export-trace` saves the same trace on request, creating `docs/conversations/` if needed; also reports the account's weekly usage, with Fable's own weekly window, at every 5 percentage points
-- **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks; in Codex and Antigravity, which don't keep plugins up to date themselves, it also updates fabrik in the background for the next session
+- **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks (see below); in Codex and Antigravity, which don't keep plugins up to date themselves, it also updates fabrik in the background for the next session
+
+## Git Hooks
+
+**Heads up:** fabrik changes your global git config. The SessionStart hook copies its git hooks to `~/.config/fabrik/git-hooks/` (`$XDG_CONFIG_HOME/fabrik/git-hooks/` if that's set) and points the global `core.hooksPath` at them, so they run in every repository on the machine, for you as well as for agents. If `core.hooksPath` is already set to something else, the hook leaves it alone and warns at session start that secret scanning isn't active; setting it yourself is also how to opt out.
+
+The `pre-commit` hook blocks a commit whose staged changes add any of these:
+
+- Anthropic API keys
+- OpenAI API keys
+- AWS access key IDs, and AWS secret access keys that follow a name like `aws_secret_access_key`
+- Google API keys
+- Tigris access key IDs and secret keys
+- a file named `.env`
+
+It scans only added lines, skips binary files, and prints what it finds redacted.
+
+While `core.hooksPath` is set, git ignores the hooks in a repository's own `.git/hooks/`, so every fabrik hook, `pre-commit` included, runs the repository's hook of the same name itself. In a Git LFS repository without one, it runs git-lfs's hook instead.
