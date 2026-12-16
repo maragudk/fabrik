@@ -23,7 +23,7 @@ This is built for Markus's own use -- others are free to use and copy it, but de
 
 ## Build in worktrees
 
-Always do implementation work in a git worktree under `.claude/worktrees/`, never directly in the main project directory on `main`. On some machines, running sessions load fabrik's skills, hooks, and agents straight from the main checkout, so half-finished edits there leak into them immediately. When the work is done, merge it into `main` (fast-forward where possible), then remove the worktree and its branch.
+Always do implementation work in a git worktree under `.claude/worktrees/`, never directly in the main project directory on `main`. Several sessions often work in this repo at once, and worktrees keep their half-finished edits out of each other's way and out of the main checkout. When the work is done, merge it into `main` (fast-forward where possible), then remove the worktree and its branch.
 
 ## Committing
 
