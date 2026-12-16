@@ -60,11 +60,37 @@ None.
 
 ### What I did
 
-`modelText` joins the model and effort with a space, and `modelName` capitalizes the family. The ` · ` separator between fabrik's parts (model, drafts) stays, since those are separate notices.
+In `/hooks/modules/status-line.ts`, `modelText` now joins the model and effort with a space, and `modelName` capitalizes the family through a small `capitalize` helper, including in the fallback for names it doesn't recognize. The tests' expected strings changed to match. The ` · ` separator between fabrik's parts (model, then drafts) stays.
+
+I tried to fold this into the unpushed Step 1 commit (`git reset --soft HEAD~1` and a recommit) so Markus would have one commit to approve, but the auto mode classifier denied it as a destructive action. It went in as a second commit, `cece233`, on top of `6edea3e`, and both were pushed together after Markus approved.
+
+### Why
+
+Markus asked for that exact format. The parts separator stays because the drafts notice is a different piece of information, and without it the line would run together.
+
+### What worked
+
+The change was confined to two string functions; `claude plugin test .` passed 46 of 46.
+
+### What didn't work
+
+The history rewrite was blocked: "Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Destructive or Unwanted Actions]." A plain follow-up commit did the job.
+
+### What I learned
+
+For a request to tidy unpushed history, a follow-up commit is the path that doesn't need extra permission; rewriting needs the user's explicit go-ahead.
+
+### What was tricky
+
+Nothing.
 
 ### What warrants review
 
-`medium` is still shown as `med`.
+`medium` is still shown as `med`, the one effort level that is abbreviated.
+
+### Future work
+
+None.
 
 ## Step 3: The effort before the first request
 
@@ -72,16 +98,53 @@ None.
 
 ### Prompt Context
 
-**Verbatim prompt:** It doesn't give me the effort (with a screenshot of `fabrik: Opus 5.5`), then: Hm, now it does.
-**Interpretation:** The effort was missing until the first request, and after `/reload-plugins`.
+**Verbatim prompt:** It doesn't give me the effort
+
+(with a screenshot of the line reading `fabrik: Opus 5.5`), followed while I worked by:
+
+**Verbatim prompt:** Hm, now it does.
+
+(with a screenshot reading `fabrik: Opus 5.5 med`)
+**Interpretation:** The effort was missing at first and appeared later, so it is missing until the first model request, and after `/reload-plugins`.
 **Inferred intent:** The effort should be on the line as soon as the line is.
 
 ### What I did
 
-A probe mod under `claude -p` showed `$.session.model()` as `claude-opus-5-5`, `effortLevel` as unset, and the first `turn.step` with `effort: "medium"`. Markus's settings keep effort per model, in `modelSettings["claude-fable-5-2"].effortLevel`, which the session-start read missed. And a reload runs `session.start` again, which replaced the line a request had filled in with the model alone.
+I checked the environment and settings: `CLAUDE_EFFORT=medium` in Bash, no top-level `effortLevel` in `~/.claude/settings.json`, and effort kept per model under `modelSettings["claude-fable-5-2"].effortLevel`. A throwaway probe mod in the scratchpad, run with `claude -p --plugin-dir <probe> --model claude-opus-5-5 "Reply with just: ok"`, wrote down what the module sees:
 
-`showModel` now reads `modelSettings[<model>].effortLevel`, then `effortLevel`, and on a reload keeps the model part that is already in `$.state`.
+```
+start model=claude-opus-5-5 setting=undefined
+step {"model":"claude-opus-5-5","effort":"medium"}
+```
+
+So `turn.step` does carry the effort, and the line was missing it at two points: at session start, where the read of `effortLevel` found nothing, and after a reload, where `session.start` runs again and `showModel` replaced the line a request had filled in with the model alone. Markus's second screenshot, taken after a request, matched.
+
+`showModel` now keeps the model part already in `$.state` on a reload, and otherwise reads the whole settings object and takes `modelSettings[<model>].effortLevel`, then `effortLevel`. Two tests cover these: the model's own setting winning over the general one, and a reload keeping a request's effort. `claude plugin test .` passed 48 of 48; commit `9e07da1`, pushed after Markus approved.
+
+### Why
+
+The line should show the effort from the start wherever settings say what it is, and a reload shouldn't make it worse than it was.
+
+### What worked
+
+The probe mod settled in one run which of the guesses was right (the step carries the effort), instead of reasoning about whether the interactive session's hook failed.
+
+### What didn't work
+
+There were no debug logs to look in: `ls -t ~/.claude/debug/*.txt` failed with `no matches found: /Users/maragubot/.claude/debug/*.txt`, as the session wasn't started with `--debug`.
+
+### What I learned
+
+`$.session.model()` returns the full id (`claude-opus-5-5`), which is the key `modelSettings` uses. A reload keeps `$.state` and reruns `session.start`, so any session-start code that writes state has to allow for already-filled values. With no effort setting, Opus 5.5 ran at `medium`.
+
+### What was tricky
+
+Telling "no request yet" apart from "the hook fails" from a screenshot alone; the probe and Markus's follow-up screenshot answered it.
 
 ### What warrants review
 
-With no effort in settings, the model's default effort still shows only from the first request: hooks modules can't read `CLAUDE_EFFORT`, and hardcoding each model's default would go stale.
+With no effort in settings, the model's default effort still shows only from the first request: hooks modules can't read `CLAUDE_EFFORT`, and hardcoding each model's default would go stale. A `/model` switch after a reload but before the next request shows the old part until that request.
+
+### Future work
+
+None.
