@@ -10,7 +10,7 @@ license: Public Domain
 
 Don't write the document in your own context. Spawn a sub-agent to write it, and keep only its short report. The style guide alone is ~12,000 tokens, and the draft and its source material come on top; none of that needs to stay in yours. In Claude Code, run the sub-agent on Fable.
 
-Give it a brief: what to write, the audience, the purpose, pointers to the material it should read, and where the result goes. Start the brief by telling it that it is the writer: it uses this skill and writes the document itself, rather than delegating again.
+Give it a brief: what to write, the audience, the purpose, pointers to the material it should read, and where the result goes. Start the brief by telling it that it is the writer: it reads and follows this skill, given by the absolute path of this file, and writes the document itself, rather than delegating again. Give the path because some harnesses, such as crush, don't offer skills to sub-agents.
 
 Then review what it wrote, in the files, and commit it with your own work if it belongs there.
 
