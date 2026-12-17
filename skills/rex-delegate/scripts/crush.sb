@@ -2,11 +2,11 @@
 ;; folders, it reads and writes only its worktree, the main checkout's .git
 ;; directory, and the handoff directory, besides what crush, git, and Go need.
 ;; It also reads FABRIK, the fabrik copy that crush loads skills from. The
-;; network and the rest of the system stay open to it. Pass GOPATH on, because
-;; a Rex tab doesn't inherit it from the shell's startup files, and Go would
-;; then make a second module cache in ~/go, which the sandbox refuses.
+;; network and the rest of the system stay open to it. Go's settings file is
+;; readable, because a Rex tab doesn't run the shell's startup files, so GOPATH
+;; must come from there (`go env -w GOPATH=...`), not from the shell.
 ;;
-;;   env GOPATH="$(go env GOPATH)" sandbox-exec -f crush.sb -D HOME="$HOME" -D FABRIK=<fabrik copy> \
+;;   sandbox-exec -f crush.sb -D HOME="$HOME" -D FABRIK=<fabrik copy> \
 ;;     -D WORKTREE=<worktree> -D GITDIR=<main checkout>/.git \
 ;;     -D HANDOFF=<handoff dir> -D GOMODCACHE="$(go env GOMODCACHE)" crush -y
 (version 1)
@@ -32,4 +32,5 @@
   (subpath (home "/.config/crush"))
   (subpath (home "/.config/fabrik/git-hooks"))
   (literal (home "/.gitconfig"))
-  (literal (home "/.gitignore")))
+  (literal (home "/.gitignore"))
+  (literal (home "/Library/Application Support/go/env")))

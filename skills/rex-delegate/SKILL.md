@@ -85,7 +85,7 @@ agy --agent builder --add-dir <main checkout>/.git --add-dir <handoff dir> --set
 **crush**
 
 ```sh
-rex window new <name> -c <worktree> --focus=false --json -- env GOPATH="$(go env GOPATH)" sandbox-exec -f <this skill's folder>/scripts/crush.sb -D HOME="$HOME" -D FABRIK=<fabrik copy> -D WORKTREE=<worktree> -D GITDIR=<main checkout>/.git -D HANDOFF=<handoff dir> -D GOMODCACHE="$(go env GOMODCACHE)" crush -y
+rex window new <name> -c <worktree> --focus=false --json -- sandbox-exec -f <this skill's folder>/scripts/crush.sb -D HOME="$HOME" -D FABRIK=<fabrik copy> -D WORKTREE=<worktree> -D GITDIR=<main checkout>/.git -D HANDOFF=<handoff dir> -D GOMODCACHE="$(go env GOMODCACHE)" crush -y
 ```
 
 - crush has no sandbox of its own, and `-y` skips permission prompts, blocking only the commands crush counts as dangerous. So the builder runs in a macOS sandbox, `scripts/crush.sb` next to this file: in the home folder and `/private/tmp`, it reads and writes only its worktree, the main checkout's `.git`, and the handoff directory, and reads the fabrik copy, besides what crush, git, and Go need. The network stays open. The profile's header says what each parameter is.
