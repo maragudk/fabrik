@@ -28,10 +28,9 @@ codex plugin marketplace add maragudk/fabrik
 codex plugin add fabrik@maragu
 ln -s "$(pwd)/.codex/agents" ~/.codex/agents
 ln -s "$(pwd)/.codex/agents/builder.toml" ~/.codex/builder.config.toml
-ln -s "$(pwd)/.codex/agents/writer.toml" ~/.codex/writer.config.toml
 ```
 
-The last two links make the builder and the writer available as profiles (`codex -p builder`), which is how a lead starts them in Rex tabs. Codex saves settings changed in such a session to the profile file, so a trust dialog accepted there adds a `[projects]` entry to the linked definition; remove it rather than commit it.
+The last link makes the builder available as a profile (`codex -p builder`), which is how a lead starts it in Rex tabs. Codex saves settings changed in such a session to the profile file, so a trust dialog accepted there adds a `[projects]` entry to the linked definition; remove it rather than commit it.
 
 Start a new session, then use `/hooks` to review and trust the SessionStart hook. Codex ties that trust to the plugin's contents, so it asks again after each update.
 
@@ -43,7 +42,7 @@ agy plugin install https://github.com/maragudk/fabrik
 
 The SessionStart hook keeps the plugin up to date, with a `git pull` in the background.
 
-To enable the custom agents (`lead`, `builder`, `writer`) globally and override the plugin's Claude Code `lead` definition, link `.antigravity/agents` from a local clone (ensure `~/.gemini/config/agents` does not already exist so `ln -s` does not nest inside it, or copy `.antigravity/agents/*.md` into `~/.gemini/config/agents/`):
+To enable the custom agents (`lead`, `builder`) globally and override the plugin's Claude Code `lead` definition, link `.antigravity/agents` from a local clone (ensure `~/.gemini/config/agents` does not already exist so `ln -s` does not nest inside it, or copy `.antigravity/agents/*.md` into `~/.gemini/config/agents/`):
 
 ```shell
 ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
@@ -51,7 +50,7 @@ ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 
 ### Rex
 
-A lead starts its builders and writers in tabs of its Rex session, so run the lead in a Rex terminal, on a machine that has the steps above done for each harness you want builders from.
+A lead starts its builders in tabs of its Rex session, so run the lead in a Rex terminal, on a machine that has the steps above done for each harness you want builders from.
 
 ```shell
 rex skill setup
@@ -83,23 +82,22 @@ This installs Rex's own skill and session-start hook into Claude Code and Codex,
 - **nanobanana** - Guide for generating and editing images using generative AI with the nanobanana CLI
 - **observability** - Guide for instrumenting and operating observable systems (wide structured events, OpenTelemetry, the core analysis loop, SLOs, sampling, and observability for AI/LLMs)
 - **one-at-a-time** - Output-pacing discipline that presents one unit at a time instead of dumping a list or wall of text
-- **rex-delegate** - Delegate work to a builder or writer that runs as a full coding agent (Claude Code, codex, or agy) in its own Rex tab: worktree, brief, launch, wait, questions, and cleanup
+- **rex-delegate** - Delegate work to a builder that runs as a full coding agent (Claude Code, codex, or agy) in its own Rex tab: worktree, brief, launch, wait, questions, and cleanup
 - **second-opinion** - Get a second opinion from another AI model (OpenAI via the [codex CLI](https://github.com/openai/codex), or Google Gemini via the agy CLI) on designs, bugs, and code
 - **spec** - Keep a project's spec (`docs/spec.md`) to what the user and agent have explicitly agreed: propose exact wording, and write it verbatim only after a yes, whether the agent or a sub-agent it briefs does the writing
 - **sql** - Guide for working with SQL queries, in particular for SQLite (queries, schemas, migrations)
 - **turbopuffer** - Guide for building search on turbopuffer, the object-storage-native vector and full-text search engine (namespaces, schemas, BM25, hybrid search with RRF), with Go examples first-class
-- **writing-clearly-and-concisely** - Apply Strunk's *The Elements of Style* to long-form documents an audience reads: docs, READMEs, guides, specs, design docs, blog posts (not commit messages, error messages, release notes, or the diary)
+- **writing** - Write long-form documents an audience reads (docs, READMEs, guides, specs, design docs, blog posts) through a sub-agent that applies Strunk's *The Elements of Style*, keeping the prose out of the caller's context (not commit messages, error messages, release notes, or the diary)
 - **xbrl** - Guide for working with XBRL, the digital business reporting standard: instances, Inline XBRL, taxonomies and linkbases, dimensions, the Open Information Model, and the filing programmes (ESEF, SEC EDGAR, Denmark)
 
 ## Available Sub-agents
 
 Sub-agents have Claude Code definitions in `agents/`, semantic Codex ports in `.codex/agents/`, and semantic Antigravity ports in `.antigravity/agents/`.
 
-A lead starts its builders and writers as full agents in tabs of its Rex session, from any of the three harnesses, rather than as sub-agents of its own, so the lead needs a Rex terminal.
+A lead starts its builders as full agents in tabs of its Rex session, from any of the three harnesses, rather than as sub-agents of its own, so the lead needs a Rex terminal.
 
 - **builder** - Builder that takes requirements and ships code in the lead's worktree, or its own when running in parallel
 - **lead** - Lead that refines ideas into concrete requirements, challenges assumptions, and manages scope
-- **writer** - Writer that turns briefs into clear documentation and prose, keeping heavy writing work out of the caller's context
 
 ## Available Hooks
 

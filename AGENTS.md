@@ -12,7 +12,7 @@ This is built for Markus's own use -- others are free to use and copy it, but de
 - `.codex-plugin/` -- Codex plugin manifest (`plugin.json`), which declares the Codex SessionStart hook inline, because Codex rejects the `modules` key in `hooks/hooks.json`
 - `.codex/agents/` -- Codex sub-agent definitions (semantic ports of `agents/`)
 - `skills/` -- all skills (some originally copied from maragudk/skills; new ones are written here)
-- `agents/` -- Claude Code sub-agent definitions (builder, lead, writer)
+- `agents/` -- Claude Code sub-agent definitions (builder, lead)
 - `hooks.json` -- Antigravity lifecycle hooks pointing at `hooks/scripts/session-start.sh`
 - `hooks/` -- `hooks.json` (Claude Code) + scripts (session start welcome message, AGENTS.md injection, git hook installation, background self-update in Codex and Antigravity)
 - `hooks/git-hooks/` -- global git hooks with secret scanning, copied to `~/.config/fabrik/git-hooks/` by the session-start hook

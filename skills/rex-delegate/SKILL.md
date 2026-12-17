@@ -1,12 +1,12 @@
 ---
 name: rex-delegate
-description: Delegate work to a builder or writer that runs as a full coding agent -- Claude Code, codex, or agy -- in its own Rex tab, instead of as a sub-agent. Use whenever you, as a lead, hand implementation or prose to a builder or writer, and whenever the user asks to start, run, or spawn an agent "in a rex tab", or to give a task to a codex, OpenAI, agy, Gemini, or Claude builder. Consult it before starting the first tab, and again when a tab's agent gets stuck, asks a question, or finishes. Needs a Rex terminal.
+description: Delegate work to a builder that runs as a full coding agent -- Claude Code, codex, or agy -- in its own Rex tab, instead of as a sub-agent. Use whenever you, as a lead, hand implementation to a builder, and whenever the user asks to start, run, or spawn an agent "in a rex tab", or to give a task to a codex, OpenAI, agy, Gemini, or Claude builder. Consult it before starting the first tab, and again when a tab's agent gets stuck, asks a question, or finishes. Needs a Rex terminal.
 license: MIT
 ---
 
 # Delegating in Rex tabs
 
-A builder or writer in a Rex tab is a whole coding agent, started in a tab of your Rex session. Compared with a sub-agent, it can come from any model family, it stays alive when it has a question, and the user can step into its tab at any time.
+A builder in a Rex tab is a whole coding agent, started in a tab of your Rex session. Compared with a sub-agent, it can come from any model family, it stays alive when it has a question, and the user can step into its tab at any time.
 
 This skill gives the shape of the flow and the traps found when it was tried, in December 2026 with rex 1.0, Claude Code 2.1, codex 0.177, and agy 1.5. It doesn't repeat what the tools document themselves, and all of them change often. So take the commands here as examples that worked then. When one fails, read `rex skill show` or the CLI's `--help`, and trust those over this file.
 
@@ -14,7 +14,7 @@ It needs Rex: `REX_BLOCK` is set in a Rex terminal. Without it, say so and stop 
 
 ## The flow
 
-1. **Give the agent a place to work.** A lone builder, or a writer, works in your worktree. Builders that run in parallel each need their own, under `.claude/worktrees/` of the main checkout, on a new branch made from yours:
+1. **Give the agent a place to work.** A lone builder works in your worktree. Builders that run in parallel each need their own, under `.claude/worktrees/` of the main checkout, on a new branch made from yours:
 
    ```sh
    root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
@@ -43,7 +43,7 @@ It needs Rex: `REX_BLOCK` is set in a Rex terminal. Without it, say so and stop 
 
    Work that came back incomplete or uncommitted goes back to the agent the same way. Don't finish it yourself.
 
-6. **Finish.** Review and merge a builder's branch from your own worktree, or review what a writer left uncommitted. Then close the tab (`rex window close <window>`) and remove a parallel builder's worktree and branch.
+6. **Finish.** Review and merge a builder's branch from your own worktree. Then close the tab (`rex window close <window>`) and remove a parallel builder's worktree and branch.
 
 When a tab is blocked or silent, look at its screen (`rex capture -b <block> --trim | tail -40`) and answer with `rex send-key`. The screen is for that, not for results: Claude Code and codex draw on a screen without scrollback, and a capture can show a greyed-out prompt suggestion that looks like typed input.
 
@@ -81,8 +81,6 @@ agy --agent builder --add-dir <main checkout>/.git --add-dir <handoff dir> --set
 - Without the main checkout's `.git` added, git doesn't work in a worktree at all: its sandbox hides the repository.
 - Auto mode is the default. It re-runs a command outside its sandbox on its own when the sandbox blocks it.
 - agy runs its configured model unless you pass `--model`.
-
-For a writer, use the writer role in place of the builder.
 
 ## When you are the one in a sandbox
 

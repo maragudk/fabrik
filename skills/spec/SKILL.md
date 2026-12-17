@@ -62,8 +62,8 @@ If the work turns out to need something the spec rules out, that is not a detail
 
 ## Who edits it
 
-Nothing goes into the spec without the user's explicit agreement on the exact wording, and the agent talking with the user is the one who gets it. That agent may write the agreed wording itself, or hand it to a writer or another small sub-agent: the brief then quotes the wording exactly and says where it goes, and the sub-agent writes it in verbatim, changes nothing else in the spec, and does not improve the wording.
+Nothing goes into the spec without the user's explicit agreement on the exact wording, and the agent talking with the user is the one who gets it. That agent may write the agreed wording itself, or hand it to a writing sub-agent (see the `writing` skill) or another small sub-agent: the brief then quotes the wording exactly and says where it goes, and the sub-agent writes it in verbatim, changes nothing else in the spec, and does not improve the wording.
 
-A writer may also be asked to draft wording, or a first spec. A draft is a proposal: it comes back in the writer's report, never in the spec file, and goes to the user through the agent talking with them.
+A writing sub-agent may also be asked to draft wording, or a first spec. A draft is a proposal: it comes back in the sub-agent's report, never in the spec file, and goes to the user through the agent talking with them.
 
-Otherwise, sub-agents do not edit the spec. A builder, or a writer working on something else, that finds it silent, contradictory, or in the way of the work says so in its report with a proposed sentence, for the agent talking with the user to propose. When you brief a sub-agent on a project with a spec, tell it this.
+Otherwise, sub-agents do not edit the spec. A builder, or a writing sub-agent working on something else, that finds it silent, contradictory, or in the way of the work says so in its report with a proposed sentence, for the agent talking with the user to propose. When you brief a sub-agent on a project with a spec, tell it this.
