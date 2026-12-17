@@ -85,12 +85,13 @@ agy --agent builder --add-dir <main checkout>/.git --add-dir <handoff dir> --set
 **crush**
 
 ```sh
-rex window new <name> -c <worktree> --focus=false --json -- crush -y
+rex window new <name> -c <worktree> --focus=false --json -- sandbox-exec -f <this skill's folder>/scripts/crush.sb -D HOME="$HOME" -D FABRIK=<fabrik copy> -D WORKTREE=<worktree> -D GITDIR=<main checkout>/.git -D HANDOFF=<handoff dir> -D GOMODCACHE="$(go env GOMODCACHE)" crush -y
 ```
 
+- crush has no sandbox of its own, and `-y` skips permission prompts, blocking only the commands crush counts as dangerous. So the builder runs in a macOS sandbox, `scripts/crush.sb` next to this file: in the home folder and `/private/tmp`, it reads and writes only its worktree, the main checkout's `.git`, and the handoff directory, and reads the fabrik copy, besides what crush, git, and Go need. The network stays open. The profile's header says what each parameter is.
+- codex can't start inside the sandbox (agy is untried), so a crush builder's `fabrik:code-review` replaces the reviewers that fail with sub-agents of its own. The user accepts that crush can do less than the others for now.
 - crush takes no prompt on its command line, so send it once the tab is up, the way you answer a question.
-- crush has no agent definitions. Start the prompt with "You are the fabrik builder: read <path>/agents/builder.md and follow it as your role definition.", naming the file in your own copy of fabrik, two folders up from this skill's.
-- `-y` skips permission prompts and blocks only the commands crush counts as dangerous. There is no sandbox, so git works in the worktree as is.
+- crush has no agent definitions. Start the prompt with "You are the fabrik builder: read <fabrik copy>/agents/builder.md and follow it as your role definition." The fabrik copy is the one `~/.config/crush/crushrc` sources, so crush's skills and the role come from the same place, and it's the one the sandbox lets crush read.
 - crush runs the model set in its config. Its `--model` flag exists only for `crush run`, which is one prompt and done.
 - Its sub-agents get no skills, so a brief for one names the `SKILL.md` to read.
 - A sub-agent that runs long moves to the background, and crush can end its turn to wait for it. Rex then reports done while the work goes on; if the report file isn't there yet, wait again.
