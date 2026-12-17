@@ -1,6 +1,6 @@
 ---
 name: rex-delegate
-description: Delegate work to a builder that runs as a full coding agent -- Claude Code, codex, or agy -- in its own Rex tab, instead of as a sub-agent. Use whenever you, as a lead, hand implementation to a builder, and whenever the user asks to start, run, or spawn an agent "in a rex tab", or to give a task to a codex, OpenAI, agy, Gemini, or Claude builder. Consult it before starting the first tab, and again when a tab's agent gets stuck, asks a question, or finishes. Needs a Rex terminal.
+description: Delegate work to a builder that runs as a full coding agent -- Claude Code, codex, agy, or crush -- in its own Rex tab, instead of as a sub-agent. Use whenever you, as a lead, hand implementation to a builder, and whenever the user asks to start, run, or spawn an agent "in a rex tab", or to give a task to a codex, OpenAI, agy, Gemini, crush, or Claude builder. Consult it before starting the first tab, and again when a tab's agent gets stuck, asks a question, or finishes. Needs a Rex terminal.
 license: MIT
 ---
 
@@ -8,7 +8,7 @@ license: MIT
 
 A builder in a Rex tab is a whole coding agent, started in a tab of your Rex session. Compared with a sub-agent, it can come from any model family, it stays alive when it has a question, and the user can step into its tab at any time.
 
-This skill gives the shape of the flow and the traps found when it was tried, in December 2026 with rex 1.0, Claude Code 2.1, codex 0.177, and agy 1.5. It doesn't repeat what the tools document themselves, and all of them change often. So take the commands here as examples that worked then. When one fails, read `rex skill show` or the CLI's `--help`, and trust those over this file.
+This skill gives the shape of the flow and the traps found when it was tried, in December 2026 with rex 1.0, Claude Code 2.1, codex 0.177, agy 1.5, and crush 1.0. It doesn't repeat what the tools document themselves, and all of them change often. So take the commands here as examples that worked then. When one fails, read `rex skill show` or the CLI's `--help`, and trust those over this file.
 
 It needs Rex: `REX_BLOCK` is set in a Rex terminal. Without it, say so and stop rather than delegating some other way.
 
@@ -31,7 +31,7 @@ It needs Rex: `REX_BLOCK` is set in a Rex terminal. Without it, say so and stop 
 
    `--focus=false` leaves the user's view alone. The prompt also carries what must hold before the brief is read, which so far is one thing: "Do not rename the Rex session." Rex's session-start hook tells every new agent to name the session after its task, and your tab shares your session.
 
-4. **Wait** for the agent to need you. All three CLIs report their state to Rex (`rex block call -b <block> program_status`): working, done at the end of a turn, or blocked on a prompt. `scripts/rex-agent-wait <block>...`, next to this file, polls that and prints one line as soon as one of the agents finishes, blocks, goes silent, or disappears; run it again for the others. Its header lists the lines it prints. It can run for many minutes, so give it a long timeout or run it in the background, whichever your harness offers.
+4. **Wait** for the agent to need you. All four CLIs report their state to Rex (`rex block call -b <block> program_status`): working, done at the end of a turn, or blocked on a prompt. `scripts/rex-agent-wait <block>...`, next to this file, polls that and prints one line as soon as one of the agents finishes, blocks, goes silent, or disappears; run it again for the others. Its header lists the lines it prints. It can run for many minutes, so give it a long timeout or run it in the background, whichever your harness offers.
 
 5. **Read the report.** Its status line tells a finished turn from a waiting one, which Rex can't. A question you answer in the agent's tab, and it carries on with its context intact:
 
@@ -49,7 +49,7 @@ When a tab is blocked or silent, look at its screen (`rex capture -b <block> --t
 
 ## Starting each kind of agent
 
-The role comes from fabrik's agent definitions, which each CLI loads its own way. The definitions also name the default model and effort; pass the CLI's model or effort flag only to override them, as your own instructions describe.
+The role comes from fabrik's agent definitions, which each CLI loads its own way, except crush, which is told to read one. The definitions also name the default model and effort; pass the CLI's model or effort flag only to override them, as your own instructions describe.
 
 **Claude Code**
 
@@ -81,6 +81,20 @@ agy --agent builder --add-dir <main checkout>/.git --add-dir <handoff dir> --set
 - Without the main checkout's `.git` added, git doesn't work in a worktree at all: its sandbox hides the repository.
 - Auto mode is the default. It re-runs a command outside its sandbox on its own when the sandbox blocks it.
 - agy runs its configured model unless you pass `--model`.
+
+**crush**
+
+```sh
+rex window new <name> -c <worktree> --focus=false --json -- crush -y
+```
+
+- crush takes no prompt on its command line, so send it once the tab is up, the way you answer a question.
+- crush has no agent definitions. Start the prompt with "You are the fabrik builder: read <path>/agents/builder.md and follow it as your role definition.", naming the file in your own copy of fabrik, two folders up from this skill's.
+- `-y` skips permission prompts and blocks only the commands crush counts as dangerous. There is no sandbox, so git works in the worktree as is.
+- crush runs the model set in its config. Its `--model` flag exists only for `crush run`, which is one prompt and done.
+- Its sub-agents get no skills, so a brief for one names the `SKILL.md` to read.
+- A sub-agent that runs long moves to the background, and crush can end its turn to wait for it. Rex then reports done while the work goes on; if the report file isn't there yet, wait again.
+- In a folder with no context file such as `AGENTS.md`, crush first asks whether to initialize the project. Answer "Nope".
 
 ## When you are the one in a sandbox
 

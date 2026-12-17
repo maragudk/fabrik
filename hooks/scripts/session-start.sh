@@ -7,6 +7,9 @@ case "${1:-}" in
   --antigravity) MODE="antigravity" ;;
   # Codex sets CLAUDE_PLUGIN_ROOT too, so only the flag tells it apart.
   --codex) MODE="codex" ;;
+  # crush ignores what a SessionStart hook returns, so fabrik's crushrc runs
+  # this script at startup instead and loads the plain-text context it prints.
+  --crush) MODE="crush" ;;
   *)
     if [ -n "${PLUGIN_ROOT:-}" ] && [ -z "${CLAUDE_PLUGIN_ROOT:-}" ]; then
       MODE="antigravity"
@@ -18,7 +21,10 @@ esac
 # (or PLUGIN_ROOT without CLAUDE_PLUGIN_ROOT), stdin JSON supplies the project
 # path while the working directory may be the plugin directory.
 PROJECT_DIR="."
-if [ "$MODE" = "antigravity" ]; then
+if [ "$MODE" = "crush" ]; then
+  # crush runs its crushrc in the config directory, not the project.
+  PROJECT_DIR=""
+elif [ "$MODE" = "antigravity" ]; then
   PROJECT_DIR=$(jq -r '([.cwd?, .workspacePaths[0]?] | map(select(type == "string" and length > 0)) | first) // empty' 2> /dev/null)
 fi
 
@@ -81,8 +87,9 @@ Warning: $GIT_HOOKS_WARNING"
 fi
 
 # Claude Code keeps fabrik up to date itself. Codex refreshes Git marketplaces
-# only when its background server starts, which can be days apart, and
-# Antigravity never updates a plugin installed from a Git URL. So start an
+# only when its background server starts, which can be days apart, Antigravity
+# never updates a plugin installed from a Git URL, and crush has no plugin
+# manager at all. So start an
 # update in the background, silently, for the next session to pick up. It
 # starts only now, after this script has read the files a pull would replace.
 update() {
@@ -91,9 +98,9 @@ update() {
       # Updates only Codex's own copy of a Git marketplace, never a local one.
       codex plugin marketplace upgrade maragu
       ;;
-    antigravity)
+    antigravity|crush)
       # Pull only into a clone of its own that is shallow, like the one
-      # `agy plugin install <url>` makes. That leaves out a plugin directory
+      # `agy plugin install <url>` makes, or the README's crush install. That leaves out a plugin directory
       # without its own .git directory, such as agy's copy of a worktree, whose
       # .git file still points at the development checkout, and development
       # checkouts, which are full clones.
@@ -107,6 +114,11 @@ update() {
 }
 if [ "$MODE" != "default" ]; then
   update < /dev/null > /dev/null 2>&1 &
+fi
+
+if [ "$MODE" = "crush" ]; then
+  printf '%s\n' "$CONTEXT"
+  exit 0
 fi
 
 # Antigravity fails to process SessionStart output when systemMessage.metadata

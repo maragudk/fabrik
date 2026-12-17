@@ -48,6 +48,17 @@ To enable the custom agents (`lead`, `builder`) globally and override the plugin
 ln -s "$(pwd)/.antigravity/agents" ~/.gemini/config/agents
 ```
 
+### crush
+
+crush plugins add only providers and tools, so point crush at a local clone instead: add these lines to `~/.config/crush/crushrc`, with the clone's path.
+
+```shell
+FABRIK="$HOME/path/to/fabrik"
+source "$FABRIK/crush/fabrik.crushrc"
+```
+
+That loads the skills and, at each start, the session context, and it installs the secret-scanning git hooks. crush has no agent definitions: a lead tells a crush builder to read `agents/builder.md`. A shallow clone (`git clone --depth 1 https://github.com/maragudk/fabrik`) keeps itself up to date, with a `git pull` in the background.
+
 ### Rex
 
 A lead starts its builders in tabs of its Rex session, so run the lead in a Rex terminal, on a machine that has the steps above done for each harness you want builders from.
@@ -82,7 +93,7 @@ This installs Rex's own skill and session-start hook into Claude Code and Codex,
 - **nanobanana** - Guide for generating and editing images using generative AI with the nanobanana CLI
 - **observability** - Guide for instrumenting and operating observable systems (wide structured events, OpenTelemetry, the core analysis loop, SLOs, sampling, and observability for AI/LLMs)
 - **one-at-a-time** - Output-pacing discipline that presents one unit at a time instead of dumping a list or wall of text
-- **rex-delegate** - Delegate work to a builder that runs as a full coding agent (Claude Code, codex, or agy) in its own Rex tab: worktree, brief, launch, wait, questions, and cleanup
+- **rex-delegate** - Delegate work to a builder that runs as a full coding agent (Claude Code, codex, agy, or crush) in its own Rex tab: worktree, brief, launch, wait, questions, and cleanup
 - **second-opinion** - Get a second opinion from another AI model (OpenAI via the [codex CLI](https://github.com/openai/codex), or Google Gemini via the agy CLI) on designs, bugs, and code
 - **spec** - Keep a project's spec (`docs/spec.md`) to what the user and agent have explicitly agreed: propose exact wording, and write it verbatim only after a yes, whether the agent or a sub-agent it briefs does the writing
 - **sql** - Guide for working with SQL queries, in particular for SQLite (queries, schemas, migrations)
@@ -103,7 +114,7 @@ A lead starts its builders as full agents in tabs of its Rex session, from any o
 
 - **resource-watch** - Claude Code only: tells the agent, once per crossing, when the main disk has under 10 GB free, another volume it uses is at least 95% full, `/Volumes/990` is unmounted, swap passes 10,000 MB, `fseventsd` reaches 10 GB, or the 5-minute load average reaches 4× the core count; the main disk, swap, and `fseventsd` wake an idle session
 - **session-watch** - Claude Code only: in a `fabrik:lead` session, saves a trace of the conversation (your text, which tools were used, the model's text) to `docs/conversations/drafts/` before each compaction, where the project keeps `docs/conversations/`, asks the lead to commit it, and shows a status line while drafts wait; in any session, `/export-trace` saves the same trace on request, creating `docs/conversations/` if needed; also reports the account's weekly usage, with Fable's own weekly window, at every 5 percentage points
-- **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks (see below); in Codex and Antigravity, which don't keep plugins up to date themselves, it also updates fabrik in the background for the next session
+- **SessionStart** - Shows a welcome message, injects `hooks/scripts/AGENTS.md` (the session context that tells the agent who you are and how you work), and installs the secret-scanning git hooks (see below); in Codex, Antigravity, and crush, which don't keep plugins up to date themselves, it also updates fabrik in the background for the next session. crush ignores what the hook returns, so `crush/fabrik.crushrc` runs the script at startup instead
 
 ## Git Hooks
 

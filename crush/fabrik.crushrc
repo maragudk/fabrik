@@ -1,0 +1,25 @@
+# fabrik for crush. Source this from ~/.config/crush/crushrc, after setting
+# FABRIK to the fabrik clone, because crush's shell can't tell a sourced file
+# where it lives:
+#
+#   FABRIK="$HOME/path/to/fabrik"
+#   source "$FABRIK/crush/fabrik.crushrc"
+
+option skill-path "$FABRIK/skills"
+
+# crush runs SessionStart hooks but ignores what they return, so write fabrik's
+# session context to a file at startup and load it as a global context file.
+# A global context path replaces crush's default ones, so list those again.
+# The temporary file and the move keep sessions starting at once from reading
+# each other's half-written context.
+fabrik_context="${XDG_CACHE_HOME:-$HOME/.cache}/fabrik/crush-context.md"
+mkdir -p "$(dirname "$fabrik_context")"
+"$FABRIK/hooks/scripts/session-start.sh" --crush < /dev/null > "$fabrik_context.$$" &&
+  mv "$fabrik_context.$$" "$fabrik_context"
+option global-context-path "$fabrik_context"
+option global-context-path "$HOME/.config/crush/CRUSH.md"
+option global-context-path "$HOME/.config/AGENTS.md"
+
+# Leave commit messages as the git skill describes them.
+option attribution-generated-with false
+option attribution-trailer-style none
