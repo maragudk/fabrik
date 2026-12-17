@@ -1,20 +1,21 @@
 ---
 name: second-opinion
-description: Get a second opinion from another AI model -- OpenAI models via the codex CLI, or Google's Gemini models via the agy (Antigravity) CLI -- on a design decision, a stubborn bug, a code review, or any question where an independent take is valuable. Use only when the user explicitly asks for one -- "get a second opinion", "ask OpenAI", "ask codex", "what does GPT think", "ask Gemini", "ask Google", "ask agy", "ask Antigravity", "/second-opinion", or similar. Do not use proactively.
+description: Get a second opinion from another AI model -- OpenAI models via the codex CLI, Google's Gemini models via the agy (Antigravity) CLI, or Anthropic's Claude models via the claude (Claude Code) CLI -- on a design decision, a stubborn bug, a code review, or any question where an independent take is valuable. Use only when the user explicitly asks for one -- "get a second opinion", "ask OpenAI", "ask codex", "what does GPT think", "ask Gemini", "ask Google", "ask agy", "ask Antigravity", "ask Claude", "ask Anthropic", "/second-opinion", or similar. Do not use proactively.
 license: MIT
 ---
 
 # Second opinion
 
-Consult another model -- OpenAI's through the `codex` CLI, or Google's Gemini through the `agy` (Antigravity) CLI -- and relay what it says. The value of a second opinion is independence: let the other model reach its own conclusion, verify what it claims, then report it faithfully -- especially where it disagrees with you.
+Consult another model -- OpenAI's through the `codex` CLI, Google's Gemini through the `agy` (Antigravity) CLI, or Anthropic's Claude through the `claude` (Claude Code) CLI -- and relay what it says. The value of a second opinion is independence: let the other model reach its own conclusion, verify what it claims, then report it faithfully -- especially where it disagrees with you.
 
 ## Pick a CLI
 
-- **Named provider**: "ask OpenAI/codex/GPT" means codex; "ask Gemini/Google/agy/Antigravity" means agy.
-- **Unspecified**: default to codex. It has a dedicated review mode and an OS-level read-only sandbox.
-- **"Get a few opinions"** or a high-stakes call: ask both, in parallel. Two independent families disagreeing is more informative than one model at two efforts.
+- **Named provider**: "ask OpenAI/codex/GPT" means codex; "ask Gemini/Google/agy/Antigravity" means agy; "ask Claude/Anthropic" means claude.
+- **Never your own family**: a model asked about its own family's answer gives an echo, not a second opinion. Claude doesn't ask claude, and codex doesn't ask codex.
+- **Unspecified**: default to codex, or to claude when you are codex yourself. codex has a dedicated review mode and an OS-level read-only sandbox.
+- **"Get a few opinions"** or a high-stakes call: ask both of the other families, in parallel. Two independent families disagreeing is more informative than one model at two efforts.
 
-The sections on writing the prompt, verifying, and relaying apply to both CLIs.
+The sections on writing the prompt, verifying, and relaying apply to every CLI.
 
 ## Shared setup
 
@@ -28,7 +29,7 @@ mkdir -p "$DIR"
 
 `$DIR` is the session scratchpad, never the repository or worktree under review. Prompt, answer, and log are tooling artifacts, not project files, and a 50-300 KB log dropped into the worktree pollutes the very diff you're asking the other model to read. Sub-agent definitions that forbid writing outside the workspace -- the builder's scope boundary, say -- aren't aimed at your own scratch files.
 
-**Expect minutes, not seconds** for both CLIs -- several minutes at default effort, longer at high effort on big questions. Run the call as a background Bash task, then wait on the output file itself (e.g. a bounded `until [ -s "$DIR/answer.md" ]; do sleep 15; done` loop, backgrounded or via Monitor; for agy, wait on `$DIR/agy.json`). Don't poll with `pgrep` -- other agents may be running the same CLI.
+**Expect minutes, not seconds** for every CLI -- several minutes at default effort, longer at high effort on big questions. Run the call as a background Bash task, then wait on the output file itself (e.g. a bounded `until [ -s "$DIR/answer.md" ]; do sleep 15; done` loop, backgrounded or via Monitor; for agy and claude, wait on `$DIR/agy.json` or `$DIR/claude.json`). Don't poll with `pgrep` -- other agents may be running the same CLI.
 
 ## codex (OpenAI)
 
@@ -140,6 +141,34 @@ Omit `--model` and `--effort` by default; the user's configuration picks the mod
 
 Continue the conversation with the `conversation_id` from `agy.json`: run the core command again from the same working directory, with `-r <conversation-id>` before `-p`, the follow-up question as the prompt, and fresh output files (`agy-2.json`, `agy-2.log`). Keep every other flag, including any `--add-dir`: `--settings` lasts for one run only, so a follow-up without it runs with the saved, writable configuration.
 
+## claude (Anthropic Claude)
+
+### Preflight
+
+Check auth once per session: `claude auth status` prints JSON with `"loggedIn": true`. Anything else: stop and ask the user to sign in with `claude auth login`.
+
+### Core command
+
+```sh
+cd <repo root> && claude -p --disable-slash-commands --tools "Read,Grep,Glob,Bash" \
+  --permission-mode dontAsk --allowedTools "Read Grep Glob Bash(git diff *) Bash(git log *) Bash(git show *)" \
+  --output-format json "$(cat "$DIR/prompt.md")" > "$DIR/claude.json" 2> "$DIR/claude.log"
+```
+
+- `-p` is the non-interactive mode. Its workspace is the process working directory, so `cd` as part of the same command; add `--add-dir <dir>` for more directories.
+- `--tools` limits the built-in tools to reading and a shell, and `--permission-mode dontAsk` denies every call the `--allowedTools` rules don't allow, instead of prompting. Together they keep the run read-only: writes come back to the model as denied, and it carries on. Widen the `Bash(...)` rules if the question needs other read-only commands.
+- `--disable-slash-commands` stops it loading skills, so it can't follow one that starts agents of its own. Its plugins' hooks still run.
+- `--output-format json` prints one object: `result` (the final answer), `is_error`, `session_id`, and `modelUsage`, whose keys name the model that ran. Extract the opinion with `jq -r '.result // empty' "$DIR/claude.json" > "$DIR/answer.md"`.
+- `claude --help` has the rest.
+
+### Model and effort
+
+Omit `--model` and `--effort` by default so the user's configuration decides. `--model fable` picks the strongest model, `--model sonnet` a quicker one.
+
+### Follow-ups
+
+Run the core command again with `-r <session_id>` from `claude.json`, the follow-up question as the prompt, and fresh output files. Keep the tool and permission flags: they last for one run only.
+
 ## Writing the prompt
 
 State the question, the constraints that matter, and what shape of answer you want (a verdict with reasoning, alternatives considered, risks). Point the model at file paths and let it read them itself -- that is what read-only workspace access buys you, and its own digging through the code and git history is where the best findings come from. Ask it to verify stated premises against the repo rather than accept them; your framing may itself be wrong, and a good second opinion catches that.
@@ -164,8 +193,8 @@ Then weigh each issue by its real-world impact. Other models sometimes raise pro
 Judgment call, not a rule:
 
 - **Direct (the usual case)**: one opinion, and the question plus its context are already in your conversation. Run the CLI via Bash, read the answer, relay it.
-- **Subagent**: fanning out -- several opinions in parallel (codex and agy, different models or efforts, blind vs adversarial framings) -- or when assembling the prompt requires heavy repo exploration that would drown your context. Give each subagent the prompt file path and have it return the opinion verbatim, not a summary; a paraphrased second opinion is a game of telephone. Running both CLIs directly as two background Bash tasks also works when the prompt is already written.
+- **Subagent**: fanning out -- several opinions in parallel (two families, different models or efforts, blind vs adversarial framings) -- or when assembling the prompt requires heavy repo exploration that would drown your context. Give each subagent the prompt file path and have it return the opinion verbatim, not a summary; a paraphrased second opinion is a game of telephone. Running both CLIs directly as two background Bash tasks also works when the prompt is already written.
 
 ## Relaying the opinion
 
-Report what the model actually said. Attribute it (CLI, model, and effort), quote the key passages, note what you verified, and put disagreements with your own view front and center -- an inconvenient second opinion is the whole point of asking. When you asked both CLIs, report where they agree and where they split; don't average them. Do not blend views into consensus mush; where you still disagree after reading it, say so and say why.
+Report what the model actually said. Attribute it (CLI, model, and effort), quote the key passages, note what you verified, and put disagreements with your own view front and center -- an inconvenient second opinion is the whole point of asking. When you asked two CLIs, report where they agree and where they split; don't average them. Do not blend views into consensus mush; where you still disagree after reading it, say so and say why.

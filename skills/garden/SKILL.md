@@ -119,7 +119,7 @@ Invoke fabrik's code-review skill on the change, and follow its method. In Claud
 
 The reviewers' sandboxes may not let them run tests, so running them stays your job: Step 4 did for this commit, and Step 6 does for each fix.
 
-In Claude Code, code-review runs a panel of reviewers from three model families, so each round takes minutes, not seconds.
+code-review runs a panel of reviewers from three model families, so each round takes minutes, not seconds.
 
 ## Step 6: Iterate
 

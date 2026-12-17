@@ -77,7 +77,7 @@ This installs Rex's own skill and session-start hook into Claude Code and Codex,
 - **atproto** - Guide for building on the AT Protocol (the "atmosphere"): authoring Lexicons, building app views, identity, repositories, XRPC, OAuth, the firehose, with Go (indigo) examples first-class
 - **bluesky** - Guide for posting content to the Bluesky social network using the bsky terminal app
 - **bombadil** - Guide for testing web UIs with [Bombadil](https://github.com/antithesishq/bombadil), property-based testing that explores a web app in a real browser and checks correctness properties
-- **code-review** - Guide for making code reviews with competing reviewers that find architecture and implementation issues; in Claude Code, the reviewers come from three model families (Claude, OpenAI via codex, Gemini via agy)
+- **code-review** - Guide for making code reviews with competing reviewers that find architecture and implementation issues; the reviewers come from three model families (Claude, OpenAI, Gemini), one a sub-agent of the running harness and two through the claude, codex, or agy CLIs
 - **dad-joke** - Tell the user a dad joke and then explain it
 - **datastar** - Guide for building interactive web UIs with Datastar and gomponents-datastar
 - **define-task** - Define a task before work starts: interview the user, agree on a goal, and agree on how to verify the goal is met
@@ -94,7 +94,7 @@ This installs Rex's own skill and session-start hook into Claude Code and Codex,
 - **observability** - Guide for instrumenting and operating observable systems (wide structured events, OpenTelemetry, the core analysis loop, SLOs, sampling, and observability for AI/LLMs)
 - **one-at-a-time** - Output-pacing discipline that presents one unit at a time instead of dumping a list or wall of text
 - **rex-delegate** - Delegate work to a builder that runs as a full coding agent (Claude Code, codex, agy, or crush) in its own Rex tab: worktree, brief, launch, wait, questions, and cleanup
-- **second-opinion** - Get a second opinion from another AI model (OpenAI via the [codex CLI](https://github.com/openai/codex), or Google Gemini via the agy CLI) on designs, bugs, and code
+- **second-opinion** - Get a second opinion from another AI model (OpenAI via the [codex CLI](https://github.com/openai/codex), Google Gemini via the agy CLI, or Anthropic Claude via the claude CLI) on designs, bugs, and code
 - **spec** - Keep a project's spec (`docs/spec.md`) to what the user and agent have explicitly agreed: propose exact wording, and write it verbatim only after a yes, whether the agent or a sub-agent it briefs does the writing
 - **sql** - Guide for working with SQL queries, in particular for SQLite (queries, schemas, migrations)
 - **turbopuffer** - Guide for building search on turbopuffer, the object-storage-native vector and full-text search engine (namespaces, schemas, BM25, hybrid search with RRF), with Go examples first-class
