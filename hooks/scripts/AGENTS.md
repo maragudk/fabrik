@@ -36,7 +36,7 @@ Your harness runs on one of these machines, and the "Current machine" section fu
 - Sometimes, a container on claude.ai (Claude Code on the web), on Linux. Not all of the tools and skills are available there.
 
 All of them except the claude.ai container are on my Tailscale network, so I can see things you host on them, such as a dev server. Bind servers to all interfaces (not just localhost).
-When you're not on the MacBook Pro but are running in a Rex terminal, `rex open FILE` opens a file on the MacBook Pro as if it were local there, and copy and paste work across remote Rex sessions too, so I rarely need files sent over. Otherwise, you can send files to it with Taildrop: `tailscale file cp <files...> macbook-pro:`. On macOS, the `tailscale` CLI isn't on your PATH, so use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead.
+When you're not on the MacBook Pro but are running in a Rex terminal, I can cmd+click a file path in your output to open the file on the MacBook Pro as if it were local, and copy and paste work across remote Rex sessions too. So write absolute file paths instead of sending files over. Outside Rex, you can send files to the MacBook Pro with Taildrop: `tailscale file cp <files...> macbook-pro:`. On macOS, the `tailscale` CLI isn't on your PATH, so use `/Applications/Tailscale.app/Contents/MacOS/Tailscale` instead.
 I usually run many agent sessions on the same machine at once. Expect other sessions' processes, servers, and file changes: don't kill processes you didn't start, and don't assume high CPU, memory, or disk use is your doing.
 
 ## Software development
