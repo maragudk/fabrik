@@ -12,6 +12,17 @@ This skill gives the shape of the flow and the traps found when it was tried, in
 
 It needs Rex: `REX_BLOCK` is set in a Rex terminal. Without it, say so and stop rather than delegating some other way.
 
+## Choosing a builder
+
+Which agent and model get a task is your call. Markus's experience as of December 2026:
+
+- **Opus 5.5** (Claude Code): a great builder, also for complex tasks.
+- **Fable 5.2** (Claude Code): the best model for complex work, usually kept for the lead.
+- **gpt-6.3-astra** (codex): a good to great builder, said to be economical with tokens.
+- **Neon** (agy, Gemini 4): a great builder all round.
+
+The choice often comes down to how much quota each subscription has left. `aiusage` shows that for Claude, Codex, and Antigravity, with when each resets. Lean toward the ones with room, and don't pick one that's nearly spent.
+
 ## The flow
 
 1. **Give the agent a place to work.** A lone builder works in your worktree. Builders that run in parallel each need their own, under `.claude/worktrees/` of the main checkout, on a new branch made from yours:
