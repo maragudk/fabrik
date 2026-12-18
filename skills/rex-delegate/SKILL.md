@@ -17,7 +17,7 @@ It needs Rex: `REX_BLOCK` is set in a Rex terminal. Without it, say so and stop 
 Which agent and model get a task is your call. Markus's experience as of December 2026:
 
 - **Opus 5.5** (Claude Code): a great builder, also for complex tasks.
-- **Fable 5.2** (Claude Code): the best model for complex work, usually kept for the lead.
+- **Fable 5.2** (Claude Code): the best model for complex work, usually kept for the lead. It builds now and then, when the work is very complex, but it's slower and uses a lot of tokens.
 - **gpt-6.3-astra** (codex): a good to great builder, said to be economical with tokens.
 - **Neon** (agy, Gemini 4): a great builder all round.
 
