@@ -1,8 +1,6 @@
-# Lexicon style guide (Lexinomicon)
+# Lexicon style guide
 
-Conventions and design patterns for authoring Lexicons. `lexicon.md` covers the mechanics ("what's legal"); this file covers the conventions ("what's idiomatic"). When in doubt, copy [Bluesky's canonical Lexicons](https://github.com/bluesky-social/atproto/tree/main/lexicons).
-
-> Source: [bluesky-social/atproto discussion #4245](https://github.com/bluesky-social/atproto/discussions/4245). It's a living draft -- check there for updates.
+Conventions and design patterns for authoring Lexicons, condensed from the official style guide. Read it when designing a new schema or reviewing one. `lexicon.md` covers the mechanics (what is legal); this file covers the conventions (what is idiomatic). When in doubt, copy [Bluesky's Lexicons](https://github.com/bluesky-social/atproto/tree/main/lexicons).
 
 ## Naming
 
@@ -23,11 +21,11 @@ NSID name shapes:
 - `query` -- `verbNoun`. Common verbs: `get`, `list`, `search` (full-text), `query` (filtering).
 - `procedure` -- `verbNoun`. Common verbs: `create`, `update`, `delete`, `upsert`, `put`.
 - `subscription` -- `subscribePluralNoun`: `subscribeLabels`, `subscribeRepos`.
-- `permission-set` -- prefix with `auth`: `authBasic` (convention still settling).
+- `permission-set` -- prefix with `auth`: `authBasic`. The guide says this convention is not settled yet; the permission-set docs use it throughout (`app.bsky.authFullApp`).
 
-Use `.temp.` or `.unspecced.` infixes in the NSID for experimental/unstable schemas (`com.example.temp.foo`). Don't invent your own marker like `experimental`.
+Mark experimental, unstable, or not-for-interop schemas in the NSID itself, with a `.temp.` or `.unspecced.` segment (`com.example.temp.foo`). That lets you develop on the live network without committing to a stable record schema.
 
-Avoid generic names that clash with language keywords: `default`, `length`, `type`, etc.
+Avoid generic names that clash with common programming-language conventions, such as `default` or `length`, because generated code has to name things after them.
 
 ## NSID grouping
 
@@ -66,7 +64,7 @@ Avoid generic names that clash with language keywords: `default`, `length`, `typ
 ### CIDs
 
 - String form is the default -- use it for versioned references between records (`com.atproto.repo.strongRef`).
-- Binary `cid-link` is for protocol-level mechanisms (firehose frames, MST nodes). Don't use it in app records.
+- Binary `cid-link` is mostly for protocol-level mechanisms, such as the firehose.
 
 ### Booleans
 
@@ -85,11 +83,11 @@ Optional booleans should be phrased so `false` is the default and the common cas
 ## API endpoints
 
 - Always specify `output` with an `encoding`, even when there's no meaningful response data. A safe default is `application/json` with an empty object schema.
-- Don't expose user-controlled SQL or query DSL through `parameters`.
+- For an endpoint meant only for your own infrastructure, use an `internal.*` NSID instead (see `lexicon.md`).
 
 ## Schema evolution
 
-The cheap recap (full rules in `lexicon.md`):
+Records live in users' repositories across the network, and you have no way to rewrite them, so every schema should leave room to grow, whether the growth comes from you or from other developers. The recap (full rules in `lexicon.md`):
 
 - Don't mark a field `required` unless functionality genuinely depends on it. `required` is one-way.
 - New `optional` fields can be added freely.
@@ -122,7 +120,7 @@ Standard contract:
 App view responses commonly bundle a record with derived data (CDN URLs, label arrays, viewer-specific state, aggregates). Two rules:
 
 - **Embed the original record verbatim** -- a `record` field of the original type. Don't define a parallel "view" schema with a superset of fields. You'll forget to update one. Verbatim embedding also preserves off-schema extensions.
-- **Group viewer-specific fields under a sub-object** (e.g. `viewer: { liked, muted }`). This keeps the schema usable for both anonymous and authenticated views, and makes it obvious which fields require auth.
+- **Make viewer-specific fields optional**, and either say so in their descriptions or group them under a sub-object (e.g. `viewer: { liked, muted }`). This keeps the schema usable for both anonymous and authenticated views, and makes it obvious which fields need a logged-in viewer.
 
 A canonical "give me the hydrated view of this record (or these records)" endpoint is a good thing to expose.
 
@@ -138,9 +136,14 @@ To extend a record without breaking strong references to it:
 
 If your app modality needs a way to ask "is this account participating in *this* app?", define a known representative record type with a fixed record key (often a profile or declaration record, often empty). Creation = active in this modality; deletion = no longer active. Backfill services can then enumerate the modality's accounts cleanly.
 
-This is a strongly recommended pattern for any new app modality.
+The guide strongly recommends this pattern for any new app modality. It pays off at ingestion too: Tap's `--signal-collection` uses exactly such a record to discover which repos to track (see `sync.md`).
 
 ### Rich text vs Markdown
 
 - Short annotated text: use `app.bsky.richtext.facet`. The feature type system is an open union, so third parties can add new annotation kinds. See [Why RichText facets in Bluesky](https://www.pfrazee.com/blog/why-facets).
-- Long-form text: use Markdown (or another full markup language) in a blob.
+- Long-form text: Markdown works. Remember that `string` is for constrained sizes, so text too long for a record field belongs in a blob.
+
+## Sources
+
+- https://atproto.com/guides/lexicon-style-guide
+- https://atproto.com/specs/lexicon (the style guide section points to the guide)

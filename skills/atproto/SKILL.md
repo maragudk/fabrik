@@ -1,93 +1,103 @@
 ---
 name: atproto
-description: Guide for building on the AT Protocol (the "atmosphere") -- authoring Lexicons, building app views, consuming the firehose, working with identity (DIDs, handles), repositories, records, XRPC endpoints, and OAuth. Use this skill whenever the user is building anything on atproto/Bluesky/the atmosphere -- writing Lexicon JSON, calling com.atproto.* or app.bsky.* endpoints, parsing AT URIs (`at://...`), DIDs (`did:plc:...`, `did:web:...`), handles, TIDs, the indigo Go SDK (`github.com/bluesky-social/indigo`), the firehose / `subscribeRepos`, MSTs, CAR files, DAG-CBOR/DRISL, app views, feed generators, labelers, or PDS interactions. Triggers even if the user doesn't say "atproto" -- words like "lexicon", "PDS", "app view", "firehose", "did:plc", or `at://` URIs are enough.
+description: Guide for building on the AT Protocol (atproto, the "atmosphere", the protocol behind Bluesky) -- apps and app views, Lexicons, OAuth and permission scopes, reading and writing records, syncing from the firehose, Jetstream, or Tap, identity (DIDs, handles), blobs, labels and moderation, Spaces (non-public data), and self-hosting a PDS. Use this skill whenever the user is building or debugging anything on atproto or Bluesky -- writing Lexicon JSON, calling `com.atproto.*` or `app.bsky.*` endpoints, handling `at://` or `at:space/` URIs, DIDs (`did:plc:...`, `did:web:...`), handles, TIDs, OAuth client metadata or scopes such as `repo:...` and `include:...`, the indigo Go SDK (`github.com/bluesky-social/indigo`), the `goat`, `lex`, or `tap` tools, feed generators, labelers, or a PDS. Triggers even if the user never says "atproto" -- "lexicon", "PDS", "app view", "firehose", "jetstream", "did:plc", or an `at://` URI is enough. The protocol and its tooling changed a lot during 2026, so consult this skill instead of answering from memory.
 license: MIT
 ---
 
 # AT Protocol (atproto)
 
-A guide for building on atproto -- the protocol behind Bluesky and the broader atmosphere of interoperable apps. This file is the overview and a router; deep details live in `references/`.
+A guide for building on atproto, the protocol behind Bluesky and the wider atmosphere of interoperable apps. This file is the overview and the router. The detail lives in `references/`, one file per topic, each distilled from the official docs at <https://atproto.com/docs> as they stood on 2026-12-17.
+
+The docs keep moving. Each reference ends with the pages it was drawn from. When a task hangs on an exact flag, field, or limit, fetch that page and trust it over this skill.
 
 ## Mental model
 
-atproto is a federated protocol where users own a signed, content-addressed data **repository** that any service can replicate. Apps are mostly **app views** -- services that consume the network firehose, validate records against a **Lexicon** schema, index them, and expose a read API. Writes go to the user's PDS via XRPC.
+Users publish JSON **records** into per-user **repositories**. The change streams of those repositories sync across the network and drive applications. All public data is signed by its author, so anyone can rebroadcast it and anyone can verify it.
 
-Five concepts to keep in your head:
+- **DIDs** are the permanent account IDs (`did:plc:...`, `did:web:...`). **Handles** are mutable DNS names that point at a DID.
+- A **repository** holds one account's public records, grouped into **collections**. A record's address is `at://<did>/<collection>/<rkey>`.
+- **Lexicons** are the schemas. A Lexicon names a record type or an HTTP endpoint by **NSID** (`com.example.thing`), and the collection a record sits in is the NSID of its schema.
+- **XRPC** is plain HTTPS with routes named by Lexicon: `/xrpc/<NSID>`.
+- **Blobs** (images, video) are stored beside the repository and referenced from records.
+- **Spaces** hold non-public records, with access granted by a space authority. They sync by a separate path and never reach relays.
 
-- **DIDs** identify accounts permanently (`did:plc:...` or `did:web:...`).
-- **Handles** are mutable, DNS-based usernames.
-- **Repositories** are signed, content-addressed Merkle Search Trees of records held on a **PDS**.
-- **Lexicons** are JSON schemas naming and validating records and HTTP endpoints, addressed by **NSID** (`com.example.fooBar`).
-- **XRPC** is HTTP transport for Lexicon-defined endpoints; the firehose is the WebSocket variant.
+## The services
 
-## Service roles
+| Service | Role |
+|---|---|
+| **PDS** (Personal Data Server) | Hosts accounts: repository, blobs, signing key, OAuth login. The source of truth for its accounts. |
+| **Relay** | Aggregates the event streams of many PDSes into one firehose. An optimization, not an authority, and it does not interpret records. |
+| **Application** (AppView) | Indexes the records it cares about and serves views of them. This is usually what you build. |
+| **Labeler** | Publishes signed moderation labels about accounts and records. |
+| **Jetstream, Tap** | Sync helpers between a relay and your app: Jetstream gives filtered JSON, Tap gives verified JSON plus backfill. |
+| **PLC directory** | Stores and serves the operation logs behind `did:plc` identities. |
 
-Real systems are made of four roles. An app you build is usually #3.
+How an app works: users sign in with OAuth, which tells your app where their PDS is. Your app reads and writes records by calling that PDS. To see what everyone else wrote, your app syncs from a relay (through Jetstream or Tap), validates records against Lexicons as it would validate HTTP input, and indexes them in its own database. Moderation comes from labelers you subscribe to or run.
 
-1. **PDS (Personal Data Server)** -- hosts a user's repo, signing keys, blobs. Authenticates clients. One per user.
-2. **Relay** -- subscribes to many PDSes' firehoses and aggregates into one stream. Optimisation, not source of truth.
-3. **App View** -- subscribes to a relay, validates records, indexes them, exposes XRPC reads. Bluesky's timeline service is one. A "feed generator" is a thin specialised app view.
-4. **Labeler** -- emits signed labels (moderation/badge metadata) on URIs. Has its own DID and signing key.
+## What changed in 2026
 
-## What to read next
+Model memory of atproto is likely to predate these. Read the reference before relying on recall.
 
-This SKILL.md is intentionally thin. For anything beyond a high-level question, jump to the right reference:
+- **Spaces** bring non-public data to the protocol: `space` Lexicons, `at:space/...` URIs, `space:` scopes, their own sync path. Live on the network since December 2026. See `spaces.md`.
+- **Granular permissions and permission sets** replace the broad `transition:generic` scope. Apps request `repo:<nsid>`, `rpc:...`, `blob:...`, or `include:<permission-set>`. See `permissions.md`.
+- **New tooling.** The TypeScript SDK is `@atproto/lex` with a `lex` CLI that installs Lexicons from the network and generates code. `goat` is the Go CLI for records, identities, accounts, and creating, linting, and publishing Lexicons. See `lexicon.md` and `indigo-go.md`.
+- **Lexicons are published on the network**, as records, located through a `_lexicon` DNS TXT record. See `lexicon.md`.
+- **Tap and Jetstream** are the recommended ways to ingest. The raw firehose is the layer beneath them. See `sync.md`.
+- **Sync 1.1** changed the firehose events and how they are verified. See `sync.md`.
+
+## What to read
+
+Read the reference for the task before writing code or giving specifics. For a question that spans topics, start with `app-view.md`; it ties the others together.
 
 | You are doing | Read |
 |---|---|
-| Authoring a Lexicon (records, queries, procedures, subscriptions) | [`references/lexicon.md`](references/lexicon.md) |
-| Lexicon style guide -- naming, conventions, design patterns | [`references/lexicon-style.md`](references/lexicon-style.md) |
-| Working with DIDs, handles, AT URIs, NSIDs, TIDs, record keys | [`references/identity.md`](references/identity.md) |
-| Calling XRPC endpoints, handling errors, auth, proxying | [`references/xrpc.md`](references/xrpc.md) |
-| Reading repos, commits, MSTs, CAR files, the data model | [`references/repository.md`](references/repository.md) |
-| Consuming the firehose / `subscribeRepos`, event framing | [`references/firehose.md`](references/firehose.md) |
-| OAuth client implementation specifics | [`references/oauth.md`](references/oauth.md) |
-| Designing an app view end-to-end (the most common task) | [`references/app-view.md`](references/app-view.md) |
-| Picking a Go package from indigo, code sketches | [`references/indigo-go.md`](references/indigo-go.md) |
-
-If a question spans several topics, start with `app-view.md` -- it stitches the others together.
+| Building an app end to end, a feed generator, or a bot | [`references/app-view.md`](references/app-view.md) |
+| Writing Go against indigo, or using `goat` | [`references/indigo-go.md`](references/indigo-go.md) |
+| Sign-in, OAuth clients, client metadata, DPoP, sessions | [`references/oauth.md`](references/oauth.md) |
+| Choosing scopes, defining a permission set | [`references/permissions.md`](references/permissions.md) |
+| Authoring Lexicons; installing, generating, linting, publishing them | [`references/lexicon.md`](references/lexicon.md) |
+| Naming and design conventions for Lexicons | [`references/lexicon-style.md`](references/lexicon-style.md) |
+| Calling XRPC endpoints, reading and writing records, service auth, proxying | [`references/xrpc.md`](references/xrpc.md) |
+| Getting data off the network: Jetstream, Tap, the firehose, backfill | [`references/sync.md`](references/sync.md) |
+| Private or shared-with-a-group data | [`references/spaces.md`](references/spaces.md) |
+| DIDs, handles, AT URIs, NSIDs, TIDs, record keys | [`references/identity.md`](references/identity.md) |
+| Account status, deletion, deactivation, migration, recovery | [`references/accounts.md`](references/accounts.md) |
+| Images, video, and other blobs | [`references/blobs.md`](references/blobs.md) |
+| Labels, labelers, reports, Ozone | [`references/moderation.md`](references/moderation.md) |
+| The data model, repository internals, MST, CAR files, size limits | [`references/repository.md`](references/repository.md) |
+| Running a PDS, relay, or Tap; going to production | [`references/hosting.md`](references/hosting.md) |
 
 ## Default stack for Markus's Go projects
 
-- **Identity, syntax, repo, lexicon, XRPC, OAuth**: the indigo Go SDK (`github.com/bluesky-social/indigo`). See `references/indigo-go.md`.
-- **Indexing storage**: SQLite or Postgres. Persist the firehose cursor in the same database.
-- **Serving HTML**: gomponents + Datastar, per the existing fabrik skills.
+- **Protocol work**: the indigo Go SDK (`github.com/bluesky-social/indigo`) for identity, syntax, XRPC, OAuth, repositories, and Lexicon validation. `indigo-go.md` has snippets that compile against current indigo.
+- **Ingestion**: Tap or Jetstream feeding the indexer. Both are Go binaries that run beside the app.
+- **Storage**: SQLite or Postgres for the index, with the stream cursor stored in the same database.
+- **HTML**: gomponents and Datastar, per their own skills.
+- **Command line**: `goat` for poking at the network and for Lexicon work.
 
-## The most common gotchas
+## Gotchas
 
-These bite people the first time they build anything on atproto:
+These bite people the first time they build on atproto, or are the likeliest to be stale in memory.
 
-- **Handles are not durable.** Always store DIDs as the primary identifier; cache handles separately and refresh on `#identity` events.
-- **Lexicons can never tighten or loosen constraints after publication.** Add optional fields only; mint a new NSID for breaking changes.
-- **Floats are not in the data model.** Use integers, or strings for fixed-point.
-- **`$type` is required** on records, blobs, and union variants. Strict clients silently drop records without it.
-- **TID timestamps are advisory.** Use your own `indexedAt` for ordering.
-- **EXIF stripping on uploaded blobs is the client's job**, not the PDS's.
-- **Bidirectional verification is mandatory** when resolving handles -- handle->DID, then DID->handle. Otherwise anyone can claim any handle.
+- **Store DIDs, not handles.** A handle is a claim until verified both ways: handle to DID, then the DID document's first valid `alsoKnownAs` entry back to the handle. Key rows by DID or DID-form AT URI. `handle.invalid` is a placeholder handle on a valid account.
+- **Go's `net/url` cannot parse AT URIs** (the DID authority contains colons). Use indigo's `atproto/syntax`. Do not trust a TID record key as a timestamp or as unique.
+- **Drive visibility from the `active` flag** of account events, not the `status` string, and filter on it in read queries. Inactive means stop serving records, blobs, and derived views at once; only `deleted` and `takendown` mean purge. A delete event carries no record body.
+- **Handlers must be idempotent.** Tap and Jetstream both deliver at least once, ordered per repo and not globally. Commit your index writes before you ack (Tap) or store the cursor in the same transaction as the rows it produced (Jetstream, firehose).
+- **Jetstream is not self-authenticating.** Do not use it where "who said what" must be proven, such as moderation; use Tap or verify the firehose yourself.
+- **Request granular scopes,** not `transition:generic`: `repo:<nsid>` per collection, `blob:*/*` for uploads, or a permission set via `include:`. `blob`, `account`, and `identity` scopes can never go in a permission set. Check which scopes the user actually granted.
+- **OAuth has no pre-registration and trusts no issuer by default.** After the token response, verify that the `sub` DID really is served by that authorization server, even for login-only apps, or any server can log in as any DID (SDKs do this). Refresh tokens are single-use, so serialize refreshes per session.
+- **App passwords are for bots and scripts only.** User-facing apps use OAuth, and app passwords cannot reach Spaces at all.
+- **Published Lexicons cannot change their constraints,** in either direction. Add optional fields only; mint a new NSID (conventionally `...V2`) for anything else. Publishing is per NSID group: each group needs its own `_lexicon` DNS TXT record. No floats in the data model, and `$type` is required on records and union members.
+- **Never serve PDS blobs straight to browsers.** Fetch server-side and serve from your own CDN or proxy. Stripping EXIF is the uploading client's job, which means your app. A blob uploaded but never referenced is garbage collected.
+- **A PDS needs its own registrable domain,** not a subdomain of your app, because it serves user blobs from the same origin as its login pages.
+- **Spaces are access control, not encryption,** and never reach relays. Your app still decides which of its users may see a Space it can sync, and serves blobs with the viewer's access. Index Space records by Space as well as author, collection, and rkey.
+- **`putRecord` replaces the whole record.** Read, modify, and write back with a swap CID, or you wipe fields other apps set (the docs' own profile example does this). In indigo, `LexiconTypeDecoder` fails on any `$type` without a registered Go type; use `api/agnostic` for collections you have no types for.
+- **A bare `lex` may be the Unix lexer generator** (`/usr/bin/lex` on macOS), not the atproto tool. Run `npx @atproto/lex` (or `pnpm exec lex`, or `ts-lex`); see `lexicon.md`.
 
-## Spec index
+## The docs
 
-<https://atproto.com/specs/atp> -- starting point for everything below.
+Guides live at `https://atproto.com/guides/<name>` and specs at `https://atproto.com/specs/<name>`. The spec index is <https://atproto.com/specs/atp>, and SDKs for other languages are listed at <https://atproto.com/sdks>.
 
-| Spec | URL |
-|---|---|
-| Lexicon | <https://atproto.com/specs/lexicon> |
-| Data model | <https://atproto.com/specs/data-model> |
-| Repository | <https://atproto.com/specs/repository> |
-| XRPC | <https://atproto.com/specs/xrpc> |
-| Sync / firehose | <https://atproto.com/specs/sync> |
-| Event stream framing | <https://atproto.com/specs/event-stream> |
-| OAuth | <https://atproto.com/specs/oauth> |
-| DIDs | <https://atproto.com/specs/did> |
-| Handles | <https://atproto.com/specs/handle> |
-| NSIDs | <https://atproto.com/specs/nsid> |
-| TIDs | <https://atproto.com/specs/tid> |
-| Record keys | <https://atproto.com/specs/record-key> |
-| AT URI | <https://atproto.com/specs/at-uri-scheme> |
-| Blobs | <https://atproto.com/specs/blob> |
-| Labels | <https://atproto.com/specs/label> |
-| Cryptography | <https://atproto.com/specs/cryptography> |
-| Permissions | <https://atproto.com/specs/permission> |
-| Accounts | <https://atproto.com/specs/account> |
+The site is built from MDX in <https://github.com/bluesky-social/atproto-website>, under `src/app/[locale]/{guides,specs}/<name>/en.mdx`, with each guide's code samples in a `_snippets/` directory beside it. Reading the source there is often easier than scraping the rendered page.
 
-Worked examples: [Statusphere tutorial](https://atproto.com/guides/statusphere-tutorial) (TS), [indigo](https://github.com/bluesky-social/indigo) services (Go), [Bluesky's canonical Lexicons](https://github.com/bluesky-social/atproto/tree/main/lexicons) (the best style reference).
+Worked examples: the [Statusphere tutorial](https://atproto.com/guides/statusphere-tutorial), the [cookbook](https://github.com/bluesky-social/cookbook) of small example apps (Go OAuth web and CLI apps among them), and [Bluesky's own Lexicons](https://github.com/bluesky-social/atproto/tree/main/lexicons).
