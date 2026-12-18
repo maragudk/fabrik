@@ -27,10 +27,10 @@ Run these commands from a local clone:
 codex plugin marketplace add maragudk/fabrik
 codex plugin add fabrik@maragu
 ln -s "$(pwd)/.codex/agents" ~/.codex/agents
-ln -s "$(pwd)/.codex/agents/builder.toml" ~/.codex/builder.config.toml
+cp .codex/agents/builder.toml ~/.codex/builder.config.toml
 ```
 
-The last link makes the builder available as a profile (`codex -p builder`), which is how a lead starts it in Rex tabs. Codex saves settings changed in such a session to the profile file, so a trust dialog accepted there adds a `[projects]` entry to the linked definition; remove it rather than commit it.
+The copy makes the builder available as a profile (`codex -p builder`), which is how a lead starts it in Rex tabs. It's a copy rather than a link because Codex saves settings changed in such a session, such as accepted trust dialogs and hook trust, to the profile file. Copy it again when the builder definition changes.
 
 Start a new session, then use `/hooks` to review and trust the SessionStart hook. Codex ties that trust to the plugin's contents, so it asks again after each update.
 

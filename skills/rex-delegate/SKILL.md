@@ -77,7 +77,7 @@ claude --agent fabrik:builder --effort high --permission-mode auto -n <name> "<p
 codex -p builder --approve-for-me --add-dir <handoff dir> "<prompt> You are in a linked git worktree: git add and git commit write to the main checkout's .git directory, which your sandbox blocks, so run them with escalated permissions."
 ```
 
-- `-p builder` loads the role as a profile; the README's install steps link it. codex has no flag for starting a session as an agent.
+- `-p builder` loads the role as a profile; the README's install steps copy it into place. codex has no flag for starting a session as an agent.
 - `--approve-for-me` is codex's auto mode: a sandbox, with an automatic reviewer for requests to leave it.
 - The sentence about git is there because a commit in a worktree writes outside the sandbox. Without it, a builder sometimes reported the blocked commit and stopped instead of asking to retry.
 - codex ties its trust in a plugin's hooks to the plugin's contents, so after each fabrik update it starts with a "Hooks need review" prompt. Choose "Trust all and continue", which the user has decided once and for all. The hooks then run in that same session. Trusting them through the review instead comes too late for it: codex starts the session as soon as the review opens, so that builder works without fabrik's session context.
