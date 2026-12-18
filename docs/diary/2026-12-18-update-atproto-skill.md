@@ -18,7 +18,7 @@ Rebuild the `atproto` skill from the official docs at https://atproto.com/docs, 
 
 Fetching `https://atproto.com/docs` with curl returned a client-rendered Next.js shell; `/llms.txt` and `/sitemap.xml` returned the same HTML shell, so there was no machine-readable index. Instead I shallow-cloned the site's source, `github.com/bluesky-social/atproto-website` (commit of 2026-12-17), whose pages are MDX under `src/app/[locale]/{guides,specs}/<name>/en.mdx` with code in `_snippets/`. That gave all 59 guides and 20 specs as plain text. I also cloned indigo, goat, jetstream, jetstream-spaces, the proposals repo, and the cookbook as supplementary sources.
 
-I chose a rewrite over a patch: kept the name, the Go-first stance, and Markus-specific conventions, but replanned the references from 9 files to 15 (`identity`, `accounts`, `lexicon`, `lexicon-style`, `repository`, `xrpc`, `sync` replacing `firehose`, `oauth`, `permissions`, `blobs`, `moderation`, `spaces`, `app-view`, `hosting`, `indigo-go`). I wrote a shared brief (`BRIEF.md` in the scratchpad) with source-of-truth rules (every claim from the docs or a named README; no Go outside `indigo-go.md`; tools described by purpose plus one working example, not flag lists, per the "don't overspecify" memory entry), then launched nine writer sub-agents in parallel, one or two files each. I drafted `SKILL.md` myself as a thin router with a "what changed in 2026" section.
+I chose a rewrite over a patch: kept the name, the Go-first stance, and Markus-specific conventions, but replanned the references from 9 files to 15 (`identity`, `accounts`, `lexicon`, `lexicon-style`, `repository`, `xrpc`, `sync` replacing `firehose`, `oauth`, `permissions`, `blobs`, `moderation`, `spaces`, `app-view`, `hosting`, `indigo-go`). I wrote a shared brief (`BRIEF.md` in the scratchpad) with source-of-truth rules (every claim from the docs or a named README; no Go outside `indigo-go.md`; tools described by purpose plus one working example, not flag lists, per the "don't overspecify" memory entry), then launched nine writer sub-agents in parallel, one or two files each. I drafted `/skills/atproto/SKILL.md` myself as a thin router with a "what changed in 2026" section.
 
 ### Why
 
@@ -48,9 +48,9 @@ The Spaces spec page is a stub that defers to proposal 0016, and the AT URI, lab
 
 ### What warrants review
 
-- `references/spaces.md` (379 lines, the longest file and the topic model memory knows least). Spot-checked against the indigo and jetstream-spaces sources.
-- `references/indigo-go.md`: all 9 Go blocks are matched line for line against a module that passes `go build ./... && go vet ./...` against indigo `v0.0.0-20261218033857-1d18feb38224` and jetstream `v0.4.7`, with read-only live tests against public hosts. The module and checker are in the session scratchpad, not the repo.
-- The gotchas in `SKILL.md`, which are the most-read part of the skill.
+- `/skills/atproto/references/spaces.md` (379 lines, the longest file and the topic model memory knows least). Spot-checked against the indigo and jetstream-spaces sources.
+- `/skills/atproto/references/indigo-go.md`: all 9 Go blocks are matched line for line against a module that passes `go build ./... && go vet ./...` against indigo `v0.0.0-20261218033857-1d18feb38224` and jetstream `v0.4.7`, with read-only live tests against public hosts. The module and checker are in the session scratchpad, not the repo.
+- The gotchas in `/skills/atproto/SKILL.md`, which are the most-read part of the skill.
 
 ### Future work
 
@@ -88,7 +88,7 @@ The Go OAuth prompt barely discriminates on outcome: the base model already know
 
 ### What I learned
 
-The ingest run with the new skill surfaced two Tap facts the skill lacked (which variable selects Postgres, and that resync is automatic); both are in the Tap README and now in `sync.md`.
+The ingest run with the new skill surfaced two Tap facts the skill lacked (which variable selects Postgres, and that resync is automatic); both are in the Tap README and now in `/skills/atproto/references/sync.md`.
 
 ### What was tricky
 
@@ -96,7 +96,51 @@ Nothing beyond waiting on parallel runs.
 
 ### What warrants review
 
-The eval workspace and viewer are in the session scratchpad (`atproto-workspace/iteration-1`), not in the repo.
+The eval prompts, answers, and `grading.json` files are in the session scratchpad (`atproto-workspace/iteration-1`), not in the repo, and the scratchpad may be cleared. The results are summarized above.
+
+### Future work
+
+None owed.
+
+## Step 3: Report in chat, commit, push
+
+**Author:** main
+
+### Prompt Context
+
+**Verbatim prompt:** "No need for the viewer, keep it here." Then, to "Shall I push `16c61d3` (the atproto skill rebuild) to origin?": "yes"
+
+**Interpretation:** Skip skill-creator's browser review viewer and report the comparison in the conversation; then push the finished commit.
+
+**Inferred intent:** Markus wanted the results without leaving the terminal, and was satisfied enough with them to ship.
+
+### What I did
+
+Reported the graded results in chat instead of generating the eval viewer. Committed the rewrite on the worktree branch `update-atproto-skill` as `16c61d3`, fast-forwarded `main`, removed the worktree and branch, and on approval pushed `main` to `origin` (`3acae71..16c61d3`). This diary step was added afterwards, on Markus's `/fabrik:diary` invocation, together with fixing the diary's file paths to be absolute from the project root.
+
+### Why
+
+The CLAUDE.md flow for this repo: commit in a worktree, fast-forward into `main`, push only after Markus approves the specific commit.
+
+### What worked
+
+The fast-forward was clean; `main` had not moved during the session.
+
+### What didn't work
+
+Nothing went wrong in this step.
+
+### What I learned
+
+For a docs-distillation skill, a chat summary of the comparison (pass rates plus the one or two qualitative differences per prompt) was all the review Markus wanted; the viewer would have been overhead.
+
+### What was tricky
+
+Nothing.
+
+### What warrants review
+
+Nothing beyond Step 1's list.
 
 ### Future work
 
